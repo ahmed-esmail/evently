@@ -7,9 +7,12 @@ internal static class KeyCloakHealthChecksBuilderExtensions
     private const string KeyCloakHealthCheck = "KeyCloak";
     private const string KeyCloakHealthUrl = "KeyCloak:HealthUrl";
 
-    internal static IHealthChecksBuilder AddKeyCloak(this IHealthChecksBuilder builder, Uri healthUri)
+    internal static IHealthChecksBuilder AddKeyCloak(
+        this IHealthChecksBuilder builder,
+        Uri healthUri,
+        IEnumerable<string>? tags = null)
     {
-        builder.AddUrlGroup(healthUri, HttpMethod.Get, KeyCloakHealthCheck);
+        builder.AddUrlGroup(healthUri, HttpMethod.Get, KeyCloakHealthCheck, tags: tags);
 
         return builder;
     }
