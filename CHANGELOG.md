@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Rewrote `README.md` with accurate Modular Monolith architecture diagrams, service endpoints, testing commands, and roadmap.
 
+### Fixed
+- Upgraded `OpenTelemetry.Exporter.OpenTelemetryProtocol` and `OpenTelemetry.Extensions.Hosting` to `1.15.3` to remediate GHSA-4625-4j76-fww9.
+- Fixed analyzer style diagnostics (`IDE0040`, `IDE0161`) and pinned `AnalysisLevel` to `8` for deterministic `.NET 8` builds across newer SDKs.
+
 ### Removed
 - Untracked build artifacts (`obj/`), user-specific IDE files (`*.user`), and orphaned backup `.csproj` file from version control.
 
