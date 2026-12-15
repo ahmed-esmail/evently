@@ -8,6 +8,7 @@ using Evently.Common.Infrastructure.Authorization;
 using Evently.Common.Infrastructure.Caching;
 using Evently.Common.Infrastructure.Clock;
 using Evently.Common.Infrastructure.Data;
+using Evently.Common.Infrastructure.EventBus;
 using Evently.Common.Infrastructure.Outbox;
 using MassTransit;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,7 +29,8 @@ public static class InfrastructureConfiguration
         string serviceName,
         Action<IRegistrationConfigurator>[] moduleConfigureConsumers,
         string databaseConnectionString,
-        string redisConnectionString)
+        string redisConnectionString,
+        RabbitMqSettings? rabbitMqSettings = null)
     {
         services.AddAuthenticationInternal();
 
@@ -79,10 +81,26 @@ public static class InfrastructureConfiguration
 
             configure.SetKebabCaseEndpointNameFormatter();
 
-            configure.UsingInMemory((context, cfg) =>
+            if (rabbitMqSettings is not null && !string.IsNullOrWhiteSpace(rabbitMqSettings.Host))
             {
-                cfg.ConfigureEndpoints(context);
-            });
+                configure.UsingRabbitMq((context, cfg) =>
+                {
+                    cfg.Host(new Uri(rabbitMqSettings.Host), host =>
+                    {
+                        host.Username(rabbitMqSettings.Username);
+                        host.Password(rabbitMqSettings.Password);
+                    });
+
+                    cfg.ConfigureEndpoints(context);
+                });
+            }
+            else
+            {
+                configure.UsingInMemory((context, cfg) =>
+                {
+                    cfg.ConfigureEndpoints(context);
+                });
+            }
         });
 
         services
