@@ -1,5 +1,6 @@
 ﻿using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
+using Evently.Common.Presentation.Filters;
 using Evently.Common.Presentation.Results;
 using Evently.Modules.Ticketing.Application.Abstractions.Authentication;
 using Evently.Modules.Ticketing.Application.Orders.CreateOrder;
@@ -21,6 +22,7 @@ internal sealed class CreateOrder : IEndpoint
             return result.Match(() => Results.Ok(), ApiResults.Problem);
         })
         .RequireAuthorization(Permissions.CreateOrder)
+        .WithIdempotency()
         .WithTags(Tags.Orders);
     }
 }
