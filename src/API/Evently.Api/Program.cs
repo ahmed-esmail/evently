@@ -83,6 +83,8 @@ app.MapHealthChecks("health", new HealthCheckOptions
     ResponseWriter = UIResponseWriter.WriteHealthCheckUIResponse
 });
 
+app.UseCorrelationId();
+
 app.UseSecurityHeaders();
 
 app.UseCors(CorsExtensions.DefaultPolicyName);

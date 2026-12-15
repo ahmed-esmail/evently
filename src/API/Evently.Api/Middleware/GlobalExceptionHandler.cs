@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Diagnostics;
+﻿using System.Diagnostics;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Evently.Api.Middleware;
@@ -19,6 +20,14 @@ internal sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> log
             Type = "https://datatracker.ietf.org/doc/html/rfc7231#section-6.6.1",
             Title = "Server failure"
         };
+
+        problemDetails.Extensions["correlationId"] = httpContext.TraceIdentifier;
+
+        string? traceId = Activity.Current?.TraceId.ToString();
+        if (!string.IsNullOrWhiteSpace(traceId))
+        {
+            problemDetails.Extensions["traceId"] = traceId;
+        }
 
         httpContext.Response.StatusCode = problemDetails.Status.Value;
 
