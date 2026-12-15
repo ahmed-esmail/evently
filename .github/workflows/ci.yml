@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build, Unit & Architecture Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore dependencies
+        run: dotnet restore Evently.CI.slnf
+
+      - name: Build solution
+        run: dotnet build Evently.CI.slnf --configuration Release --no-restore
+
+      - name: Run Architecture Tests
+        run: |
+          dotnet test test/Evently.ArchitectureTests/Evently.ArchitectureTests.csproj --configuration Release --no-build --verbosity normal
+          dotnet test src/Modules/Users/Evently.Modules.Users.ArchitectureTests/Evently.Modules.Users.ArchitectureTests.csproj --configuration Release --no-build --verbosity normal
+          dotnet test src/Modules/Events/Evently.Modules.Events.ArchitectureTests/Evently.Modules.Events.ArchitectureTests.csproj --configuration Release --no-build --verbosity normal
+          dotnet test src/Modules/Ticketing/Evently.Modules.Ticketing.ArchitectureTests/Evently.Modules.Ticketing.ArchitectureTests.csproj --configuration Release --no-build --verbosity normal
+          dotnet test src/Modules/Attendance/Evently.Modules.Attendance.ArchitectureTests/Evently.Modules.Attendance.ArchitectureTests.csproj --configuration Release --no-build --verbosity normal
+
+      - name: Run Unit Tests
+        run: |
+          dotnet test src/Modules/Users/Evently.Modules.Users.UnitTests/Evently.Modules.Users.UnitTests.csproj --configuration Release --no-build --verbosity normal
+          dotnet test src/Modules/Events/Evently.Modules.Events.UnitTests/Evently.Modules.Events.UnitTests.csproj --configuration Release --no-build --verbosity normal
+          dotnet test src/Modules/Ticketing/Evently.Modules.Ticketing.UnitTests/Evently.Modules.Ticketing.UnitTests.csproj --configuration Release --no-build --verbosity normal
+          dotnet test src/Modules/Attendance/Evently.Modules.Attendance.UnitTest/Evently.Modules.Attendance.UnitTests.csproj --configuration Release --no-build --verbosity normal

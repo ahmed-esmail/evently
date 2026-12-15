@@ -1,0 +1,33 @@
+name: Feature Request
+description: Propose a new feature, architectural pattern, or improvement for Evently
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea that makes Evently a better Modular Monolith reference application? Share it below!
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Motivation
+      description: What problem does this solve, or what architectural concept would it demonstrate?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the API, module changes, or pattern you envision.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Any alternative designs or trade-offs considered.
+    validations:
+      required: false

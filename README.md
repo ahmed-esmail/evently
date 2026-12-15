@@ -1,194 +1,273 @@
-GitHub Copilot: # Evently Project
+# Evently — .NET Modular Monolith Reference Application
 
-## Overview
+[![CI](https://github.com/ahmed-esmail/evently/actions/workflows/ci.yml/badge.svg)](https://github.com/ahmed-esmail/evently/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![.NET 8](https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-Evently is a modular application designed to manage events, tickets, and attendance. The project is structured into several modules, each responsible for a specific domain of the application. This README provides an overview of the project structure and the purpose of each module.
+**Evently** is an open-source reference application demonstrating how to design, build, test, and operate a production-grade **Modular Monolith** in **.NET 8** using **Clean Architecture**, **Domain-Driven Design (DDD)**, **CQRS**, **Event-Driven Messaging**, and **automated architecture enforcement**.
 
-## Project Structure
-
-The project is organized into the following directories:
-
-```
-Evently/
-├── .dockerignore
-├── .editorconfig
-├── .files/
-│   ├── evently-realm-export.json
-├── Directory.Build.props
-├── docker-compose.dcproj
-├── docker-compose.override.yml
-├── docker-compose.yml
-├── Evently_V_2_1.postman_collection.json
-├── Evently_V_2.postman_collection.json
-├── Evently.sln
-├── Evently.sln.DotSettings
-├── Evently.sln.DotSettings.user
-├── launchSettings.json
-├── src/
-│   ├── API/
-│   │   └── Evently.Api/
-│   ├── Common/
-│   │   ├── Evently.Common.Application/
-│   │   ├── Evently.Common.Domain/
-│   │   ├── Evently.Common.Infrastructure/
-│   │   └── Evently.Common.Presentation/
-│   ├── Modules/
-│   │   ├── Attendance/
-│   │   │   ├── Evently.Modules.Attendance.Application/
-│   │   │   ├── Evently.Modules.Attendance.Domain/
-│   │   │   ├── Evently.Modules.Attendance.Infrastructure/
-│   │   │   ├── Evently.Modules.Attendance.IntegrationEvents/
-│   │   │   └── Evently.Modules.Attendance.Presentation/
-│   │   ├── Events/
-│   │   │   ├── Evently.Modules.Events.Application/
-│   │   │   ├── Evently.Modules.Events.Domain/
-│   │   │   ├── Evently.Modules.Events.Infrastructure/
-│   │   │   ├── Evently.Modules.Events.IntegrationEvents/
-│   │   │   └── Evently.Modules.Events.Presentation/
-│   │   ├── Ticketing/
-│   │   │   ├── Evently.Modules.Ticketing.Application/
-│   │   │   ├── Evently.Modules.Ticketing.Domain/
-│   │   │   ├── Evently.Modules.Ticketing.Infrastructure/
-│   │   │   ├── Evently.Modules.Ticketing.IntegrationEvents/
-│   │   │   └── Evently.Modules.Ticketing.Presentation/
-│   │   └── Users/
-│   │       ├── Evently.Modules.Users.Application/
-│   │       ├── Evently.Modules.Users.Domain/
-│   │       ├── Evently.Modules.Users.Infrastructure/
-│   │       ├── Evently.Modules.Users.IntegrationEvents/
-│   │       └── Evently.Modules.Users.Presentation/
-├── test/
-│   ├── Evently.ArchitectureTests/
-│   └── Evently.IntegrationTests/
-```
-
-### Directory Breakdown
-
-- **.files/**: Contains configuration files and exports.
-- **src/**: Contains the source code for the application.
-  - **API/**: Contains the main API project.
-    - **Evently.Api/**: The entry point for the API.
-  - **Common/**: Contains shared code used across multiple modules.
-    - **Evently.Common.Application/**: Application-level shared code.
-    - **Evently.Common.Domain/**: Domain-level shared code.
-    - **Evently.Common.Infrastructure**: Infrastructure-level shared code.
-    - **Evently.Common.Presentation/**: Presentation-level shared code.
-  - **Modules/**: Contains the different modules of the application.
-    - **Attendance/**: Manages attendance-related functionality.
-      - **Evently.Modules.Attendance.Application/**: Application layer for attendance.
-      - **Evently.Modules.Attendance.Domain/**: Domain layer for attendance.
-      - **Evently.Modules.Attendance.Infrastructure/**: Infrastructure layer for attendance.
-      - **Evently.Modules.Attendance.IntegrationEvents/**: Integration events for attendance.
-      - **Evently.Modules.Attendance.Presentation/**: Presentation layer for attendance.
-    - **Events/**: Manages event-related functionality.
-      - **Evently.Modules.Events.Application/**: Application layer for events.
-      - **Evently.Modules.Events.Domain/**: Domain layer for events.
-      - **Evently.Modules.Events.Infrastructure/**: Infrastructure layer for events.
-      - **Evently.Modules.Events.IntegrationEvents/**: Integration events for events.
-      - **Evently.Modules.Events.Presentation/**: Presentation layer for events.
-    - **Ticketing/**: Manages ticketing-related functionality.
-      - **Evently.Modules.Ticketing.Application/**: Application layer for ticketing.
-      - **Evently.Modules.Ticketing.Domain/**: Domain layer for ticketing.
-      - **Evently.Modules.Ticketing.Infrastructure/**: Infrastructure layer for ticketing.
-      - **Evently.Modules.Ticketing.IntegrationEvents/**: Integration events for ticketing.
-      - **Evently.Modules.Ticketing.Presentation/**: Presentation layer for ticketing.
-    - **Users/**: Manages user-related functionality.
-      - **Evently.Modules.Users.Application/**: Application layer for users.
-      - **Evently.Modules.Users.Domain/**: Domain layer for users.
-      - **Evently.Modules.Users.Infrastructure/**: Infrastructure layer for users.
-      - **Evently.Modules.Users.IntegrationEvents/**: Integration events for users.
-      - **Evently.Modules.Users.Presentation/**: Presentation layer for users.
-- **test/**: Contains the test projects.
-  - **Evently.ArchitectureTests/**: Architecture tests for the project.
-  - **Evently.IntegrationTests/**: Integration tests for the project.
-
-## Modular Architecture
-
-Evently follows a modular monolith architecture, which allows for a clear separation of concerns and better maintainability. Each module is self-contained and encapsulates its own domain logic, which makes it easier to manage and scale the application.
-
-### Benefits of Modular Architecture
-
-- **Separation of Concerns**: Each module is responsible for a specific domain, reducing the complexity of the codebase.
-- **Scalability**: Modules can be developed, tested, and deployed independently, allowing for easier scaling of the application.
-- **Maintainability**: With a clear separation of concerns, the codebase is easier to maintain and extend.
-- **Reusability**: Common functionality can be shared across modules, promoting code reuse.
-
-### Module Structure
-
-Each module in Evently follows a similar structure:
-
-- **Application**: Contains the application logic and services.
-- **Domain**: Contains the domain entities and business logic.
-- **Infrastructure**: Contains the infrastructure-related code, such as data access and external integrations.
-- **IntegrationEvents**: Contains the integration events for the module.
-- **Presentation**: Contains the presentation layer, such as controllers and views.
-
-## Diagram
-
-```mermaid
-graph TD;
-    A[Evently] --> B[.files]
-    A --> C[src]
-    A --> D[test]
-    C --> E[API]
-    C --> F[Common]
-    C --> G[Modules]
-    E --> H[Evently.Api]
-    F --> I[Evently.Common.Application]
-    F --> J[Evently.Common.Domain]
-    F --> K[Evently.Common.Infrastructure]
-    F --> L[Evently.Common.Presentation]
-    G --> M[Attendance]
-    G --> N[Events]
-    G --> O[Ticketing]
-    G --> P[Users]
-    M --> Q[Evently.Modules.Attendance.Application]
-    M --> R[Evently.Modules.Attendance.Domain]
-    M --> S[Evently.Modules.Attendance.Infrastructure]
-    M --> T[Evently.Modules.Attendance.IntegrationEvents]
-    M --> U[Evently.Modules.Attendance.Presentation]
-    N --> V[Evently.Modules.Events.Application]
-    N --> W[Evently.Modules.Events.Domain]
-    N --> X[Evently.Modules.Events.Infrastructure]
-    N --> Y[Evently.Modules.Events.IntegrationEvents]
-    N --> Z[Evently.Modules.Events.Presentation]
-    O --> AA[Evently.Modules.Ticketing.Application]
-    O --> AB[Evently.Modules.Ticketing.Domain]
-    O --> AC[Evently.Modules.Ticketing.Infrastructure]
-    O --> AD[Evently.Modules.Ticketing.IntegrationEvents]
-    O --> AE[Evently.Modules.Ticketing.Presentation]
-    P --> AF[Evently.Modules.Users.Application]
-    P --> AG[Evently.Modules.Users.Domain]
-    P --> AH[Evently.Modules.Users.Infrastructure]
-    P --> AI[Evently.Modules.Users.IntegrationEvents]
-    P --> AJ[Evently.Modules.Users.Presentation]
-    D --> AK[Evently.ArchitectureTests]
-    D --> AL[Evently.IntegrationTests]
-```
-
-## Getting Started
-
-To get started with the project, follow these steps:
-
-1. Clone the repository.
-2. Open the solution file
-
-Evently.sln
-
-in Visual Studio. 3. Build the solution to restore the NuGet packages. 4. Run the project using the Visual Studio debugger or the command line.
-
-## Contributing
-
-We welcome contributions to the project. Please follow the guidelines in the `CONTRIBUTING.md` file.
-
-## License
-
-This project is licensed under the MIT License. See the `LICENSE` file for more details.
-
-## Contact
-
-For any questions or inquiries, please contact the project maintainers.
+Designed for developers, architects, and teams looking for a practical blueprint to structure maintainable monolithic backends that stay cleanly decoupled — and remain ready to evolve into distributed services if and when scale demands it.
 
 ---
 
-This README provides a high-level overview of the project structure and should help you navigate the codebase effectively.
+## Table of Contents
+
+- [Why Evently?](#why-evently)
+- [Architecture Overview](#architecture-overview)
+  - [Bounded Contexts & Modules](#bounded-contexts--modules)
+  - [Event-Driven Communication & Saga Orchestration](#event-driven-communication--saga-orchestration)
+- [Key Architectural Patterns & Features](#key-architectural-patterns--features)
+- [Tech Stack](#tech-stack)
+- [Project Structure](#project-structure)
+- [Getting Started](#getting-started)
+  - [Prerequisites](#prerequisites)
+  - [Run with Docker Compose (Recommended)](#run-with-docker-compose-recommended)
+  - [Run Locally with .NET CLI](#run-locally-with-net-cli)
+  - [Local Service Endpoints](#local-service-endpoints)
+  - [API Exploration & Postman Collections](#api-exploration--postman-collections)
+- [Testing & Architecture Enforcement](#testing--architecture-enforcement)
+- [Roadmap](#roadmap)
+- [Contributing](#contributing)
+- [Security](#security)
+- [License](#license)
+
+---
+
+## Why Evently?
+
+Many real-world teams struggle with the gap between an unstructured monolith ("big ball of mud") and the premature operational complexity of microservices. Evently serves as an end-to-end, working example of the **Modular Monolith** middle ground:
+
+- **Strict Module Isolation**: Four independent domain modules (`Users`, `Events`, `Ticketing`, `Attendance`) that never reference each other's internals — enforced automatically by `NetArchTest` rules in CI.
+- **Logical Data Isolation**: Each module owns its own PostgreSQL schema (`users`, `events`, `ticketing`, `attendance`) and EF Core `DbContext`.
+- **Reliable Cross-Module Messaging**: Modules communicate asynchronously through strongly typed `IntegrationEvents` backed by **Transactional Outbox**, **Idempotent Inbox**, **Quartz.NET** background processors, and **MassTransit** (including a Redis-persisted Saga state machine for distributed event cancellation).
+- **Production Observability & Security**: Built-in **Keycloak** OAuth2/OIDC authentication with permission-based authorization, **OpenTelemetry** tracing exported to **Jaeger**, **Serilog** structured logging exported to **Seq**, and readiness **Health Checks**.
+
+For a deeper technical walkthrough, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+---
+
+## Architecture Overview
+
+```mermaid
+flowchart TB
+    Client["HTTP Clients / Swagger / Postman"] --> API["Evently.Api (Composition Root & Minimal APIs)"]
+
+    subgraph Monolith["Evently Modular Monolith (.NET 8)"]
+        API --> Users["Users Module\n(schema: users)"]
+        API --> Events["Events Module\n(schema: events)"]
+        API --> Ticketing["Ticketing Module\n(schema: ticketing)"]
+        API --> Attendance["Attendance Module\n(schema: attendance)"]
+
+        Users <-->|"Integration Events\n(MassTransit + Outbox/Inbox)"| Bus["In-Memory Event Bus\n& Redis Saga Store"]
+        Events <-->|"Integration Events\n& CancelEventSaga"| Bus
+        Ticketing <-->|"Integration Events"| Bus
+        Attendance <-->|"Integration Events"| Bus
+    end
+
+    Monolith --> PG[("PostgreSQL\n(Schema per Module)")]
+    Monolith --> Redis[("Redis\n(Cache & Saga State)")]
+    Monolith --> Keycloak["Keycloak\n(Identity & RBAC)"]
+    Monolith --> Seq["Seq\n(Structured Logs)"]
+    Monolith --> Jaeger["Jaeger\n(OpenTelemetry Traces)"]
+```
+
+### Bounded Contexts & Modules
+
+Each module is self-contained and organized into Clean Architecture layers (`Domain`, `Application`, `Infrastructure`, `Presentation`, `IntegrationEvents`):
+
+| Module | PostgreSQL Schema | Responsibilities | Key Endpoints |
+| :--- | :--- | :--- | :--- |
+| **Users** | `users` | User registration, identity sync with Keycloak, profile management, and role/permission resolution | Register user, get profile, update profile |
+| **Events** | `events` | Event lifecycle (draft, publish, reschedule, cancel), categories, ticket types, pricing, and search | CRUD events, categories, ticket types, publish/reschedule/cancel, search |
+| **Ticketing** | `ticketing` | Shopping carts, order placement, payments/refunds, ticket issuance, and ticket archiving | Cart operations, create/get orders, get tickets by ID/code/order |
+| **Attendance** | `attendance` | Attendee check-ins and real-time event attendance statistics | Check in attendee, get event statistics |
+
+### Event-Driven Communication & Saga Orchestration
+
+Cross-module workflows are coordinated purely through integration events so modules remain decoupled. For example, canceling a published event is orchestrated by `CancelEventSaga` (MassTransit state machine persisted in Redis):
+
+```mermaid
+sequenceDiagram
+    participant E as Events Module
+    participant S as CancelEventSaga
+    participant T as Ticketing Module
+
+    E->>S: EventCanceledIntegrationEvent
+    S->>T: EventCancellationStartedIntegrationEvent
+    par Refund Payments
+        T-->>S: EventPaymentsRefundedIntegrationEvent
+    and Archive Tickets
+        T-->>S: EventTicketsArchivedIntegrationEvent
+    end
+    S->>E: EventCancellationCompletedIntegrationEvent
+```
+
+---
+
+## Key Architectural Patterns & Features
+
+- **Clean Architecture & Domain-Driven Design**: Rich domain entities, domain events, strongly typed `Error` & `Result<T>` primitives (no exception-driven control flow), and encapsulated aggregates.
+- **CQRS with MediatR**: Explicit separation of Commands (EF Core write model) and Queries (Dapper read model) with cross-cutting pipeline behaviors for validation (`FluentValidation`), structured request logging (`Serilog`), and exception handling.
+- **Transactional Outbox & Idempotent Inbox**: `InsertOutboxMessagesInterceptor` captures domain events atomically inside the same database transaction as state changes; Quartz.NET background jobs process Outbox and Inbox messages with consumer deduplication.
+- **Automated Architecture Tests**: Solution-wide and per-module `NetArchTest` suites prevent illegal cross-module dependencies and enforce layer/naming conventions.
+- **Permission-Based Authorization**: JWT Bearer authentication integrated with Keycloak, enriched via `IClaimsTransformation` and enforced per Minimal API endpoint with `PermissionAuthorizationHandler`.
+- **Strict Static Analysis**: `TreatWarningsAsErrors`, `EnforceCodeStyleInBuild`, `.editorconfig`, and `SonarAnalyzer.CSharp` enabled across all projects via `Directory.Build.props`.
+
+---
+
+## Tech Stack
+
+| Category | Technologies |
+| :--- | :--- |
+| **Framework & Language** | .NET 8, C# 12, ASP.NET Core Minimal APIs |
+| **Data Access** | PostgreSQL, Entity Framework Core 8 (writes), Dapper (reads), Redis (distributed cache) |
+| **Messaging & Scheduling** | MassTransit (In-Memory Bus + Redis Saga Repository), Quartz.NET, MediatR |
+| **Validation & Mapping** | FluentValidation, Scrutor |
+| **Auth & Security** | Keycloak (OAuth2 / OIDC), ASP.NET Core JWT Bearer, Custom Permission Policies |
+| **Observability** | OpenTelemetry (ASP.NET Core, EF Core, Npgsql, Redis, HttpClient, MassTransit), Jaeger, Serilog, Seq, ASP.NET Core Health Checks |
+| **Testing & Quality** | xUnit, NetArchTest, Testcontainers (PostgreSQL, Redis, Keycloak), FluentAssertions, Bogus, SonarAnalyzer.CSharp |
+
+---
+
+## Project Structure
+
+```text
+Evently/
+├── .files/                         # Keycloak realm export (evently-realm-export.json)
+├── .github/                        # CI workflows, Dependabot, Issue & PR templates
+├── docs/                           # Architecture documentation
+├── src/
+│   ├── API/
+│   │   └── Evently.Api/            # Composition root, middleware, health checks, module configs
+│   ├── Common/                     # Shared building blocks (no domain logic)
+│   │   ├── Evently.Common.Domain/
+│   │   ├── Evently.Common.Application/
+│   │   ├── Evently.Common.Infrastructure/
+│   │   └── Evently.Common.Presentation/
+│   └── Modules/
+│       ├── Users/                  # Domain, Application, Infrastructure, Presentation, IntegrationEvents + Unit/Arch/Integration Tests
+│       ├── Events/                 # Domain, Application, Infrastructure, Presentation, IntegrationEvents + Unit/Arch/Integration Tests
+│       ├── Ticketing/              # Domain, Application, Infrastructure, Presentation, IntegrationEvents + Unit/Arch/Integration Tests
+│       └── Attendance/             # Domain, Application, Infrastructure, Presentation, IntegrationEvents + Unit/Arch/Integration Tests
+├── test/
+│   ├── Evently.ArchitectureTests/  # Cross-module boundary enforcement tests
+│   └── Evently.IntegrationTests/   # End-to-end cross-module integration tests
+├── Directory.Build.props           # Shared SDK, nullable, analyzer, and warnings-as-errors settings
+├── docker-compose.yml              # Full local stack (API, Postgres, Keycloak, Redis, Seq, Jaeger)
+└── Evently.sln                     # Solution file (39 projects)
+```
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (required for running infrastructure containers and integration tests)
+- Optional: Visual Studio 2022, JetBrains Rider, or VS Code with C# Dev Kit
+
+### Run with Docker Compose (Recommended)
+
+The fastest way to launch the entire system (API + PostgreSQL + Keycloak + Redis + Seq + Jaeger) is with Docker Compose:
+
+```bash
+git clone https://github.com/ahmed-esmail/evently.git
+cd evently
+docker compose up --build
+```
+
+In `Development` mode, `Evently.Api` automatically applies EF Core migrations for all four modules on startup and imports the Keycloak realm from `.files/evently-realm-export.json`.
+
+### Run Locally with .NET CLI
+
+If you prefer running the API directly on your host while keeping infrastructure in Docker:
+
+```bash
+# 1. Start infrastructure services only
+docker compose up -d evently.database evently.identity evently.redis evently.seq evently.jaeger
+
+# 2. Restore and build the solution (use Evently.CI.slnf on CLI/Linux to skip Visual Studio's docker-compose.dcproj)
+dotnet restore Evently.CI.slnf
+dotnet build Evently.CI.slnf
+
+# 3. Run the API
+dotnet run --project src/API/Evently.Api/Evently.Api.csproj
+```
+
+> **Note:** When running `Evently.Api` outside Docker, update the connection strings and service hostnames in `appsettings.Development.json` (or user secrets) from container names (`evently.database`, `evently.redis`, `evently.identity`) to `localhost`.
+
+### Local Service Endpoints
+
+| Service | URL | Notes |
+| :--- | :--- | :--- |
+| **Evently API (HTTP)** | `http://localhost:5000` | Swagger UI available at `/swagger` in Development |
+| **Evently API (HTTPS)** | `https://localhost:5001` | Health checks available at `/health` |
+| **Keycloak Admin Console** | `http://localhost:18080` | Dev credentials: `admin` / `admin` (realm: `evently`) |
+| **Seq (Logs)** | `http://localhost:8081` | Structured request & background job logs |
+| **Jaeger UI (Traces)** | `http://localhost:16686` | Distributed OpenTelemetry traces across modules |
+| **PostgreSQL** | `localhost:5432` | Database `evently` (`postgres` / `postgres`) |
+| **Redis** | `localhost:6379` | Distributed cache & MassTransit Saga state |
+
+### API Exploration & Postman Collections
+
+Two ready-to-import Postman collections and an HTTP scratch file are included in the repository:
+
+- `Evently_V_2_1.postman_collection.json` (latest)
+- `Evently_V_2.postman_collection.json`
+- `src/API/Evently.Api/Evently.Api.http`
+
+---
+
+## Testing & Architecture Enforcement
+
+Evently uses a three-tier automated testing strategy:
+
+1. **Unit Tests** — Fast, isolated domain logic tests for every module (`*.UnitTests`).
+2. **Architecture Tests** — `NetArchTest` rules verifying strict module isolation and Clean Architecture layer dependencies (`Evently.ArchitectureTests` + per-module `*.ArchitectureTests`).
+3. **Integration Tests** — Real end-to-end tests powered by **Testcontainers** spinning up ephemeral PostgreSQL, Redis, and Keycloak containers (`Evently.IntegrationTests` + per-module `*.IntegrationTests`).
+
+```bash
+# Run all Unit Tests and Architecture Tests (no Docker required)
+dotnet test Evently.CI.slnf --filter "FullyQualifiedName~UnitTests|FullyQualifiedName~ArchitectureTests"
+
+# Run the cross-module Architecture Tests specifically
+dotnet test test/Evently.ArchitectureTests/Evently.ArchitectureTests.csproj
+
+# Run Integration Tests (requires Docker running)
+dotnet test test/Evently.IntegrationTests/Evently.IntegrationTests.csproj
+```
+
+---
+
+## Roadmap
+
+Planned improvements and open areas where community contributions are welcome:
+
+- [ ] Upgrade target framework & dependencies to **.NET 9 / .NET 10 LTS**
+- [ ] Add optional **RabbitMQ / Azure Service Bus** transport profile alongside MassTransit In-Memory
+- [ ] Expand **API rate limiting**, **idempotency keys**, and **API versioning**
+- [ ] Add **OpenAPI / Scalar** documentation enhancements and contract tests
+- [ ] Add **code coverage reporting** and **CodeQL** security scanning in CI
+- [ ] Add a lightweight **developer CLI / module scaffolding template** for generating new modules
+
+---
+
+## Contributing
+
+Contributions of all kinds — bug fixes, architectural improvements, tests, documentation, and issue triage — are warmly welcomed!
+
+Please read our [Contributing Guide](CONTRIBUTING.md) and [Code of Conduct](CODE_OF_CONDUCT.md) before opening a pull request.
+
+---
+
+## Security
+
+If you discover a security vulnerability, please **do not** open a public issue. Follow the responsible disclosure process in [SECURITY.md](SECURITY.md).
+
+---
+
+## License
+
+This project is open-source software licensed under the [MIT License](LICENSE).

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability Disclosure
+    url: https://github.com/ahmed-esmail/evently/blob/master/SECURITY.md
+    about: Please do not report security vulnerabilities in public issues. Follow our responsible disclosure policy.
+  - name: Architecture Documentation
+    url: https://github.com/ahmed-esmail/evently/blob/master/docs/ARCHITECTURE.md
+    about: Learn about Evently's Modular Monolith boundaries, Outbox/Inbox messaging, and Sagas.
