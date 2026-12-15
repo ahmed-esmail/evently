@@ -50,10 +50,27 @@ jobs:
       - name: Run Unit Tests with Code Coverage
         run: |
           mkdir -p TestResults
+          dotnet test test/Evently.Common.UnitTests/Evently.Common.UnitTests.csproj --configuration Release --no-build --collect:"XPlat Code Coverage" --results-directory ./TestResults --verbosity normal
+          dotnet test test/Evently.Api.UnitTests/Evently.Api.UnitTests.csproj --configuration Release --no-build --collect:"XPlat Code Coverage" --results-directory ./TestResults --verbosity normal
           dotnet test src/Modules/Users/Evently.Modules.Users.UnitTests/Evently.Modules.Users.UnitTests.csproj --configuration Release --no-build --collect:"XPlat Code Coverage" --results-directory ./TestResults --verbosity normal
           dotnet test src/Modules/Events/Evently.Modules.Events.UnitTests/Evently.Modules.Events.UnitTests.csproj --configuration Release --no-build --collect:"XPlat Code Coverage" --results-directory ./TestResults --verbosity normal
           dotnet test src/Modules/Ticketing/Evently.Modules.Ticketing.UnitTests/Evently.Modules.Ticketing.UnitTests.csproj --configuration Release --no-build --collect:"XPlat Code Coverage" --results-directory ./TestResults --verbosity normal
           dotnet test src/Modules/Attendance/Evently.Modules.Attendance.UnitTest/Evently.Modules.Attendance.UnitTests.csproj --configuration Release --no-build --collect:"XPlat Code Coverage" --results-directory ./TestResults --verbosity normal
+
+      - name: Publish Coverage Summary
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import glob, xml.etree.ElementTree as ET
+          files = sorted(glob.glob("TestResults/**/coverage.cobertura.xml", recursive=True))
+          print("### Unit Test Coverage Summary\n")
+          print("| Report | Line Rate | Branch Rate |")
+          print("| :--- | :---: | :---: |")
+          for idx, path in enumerate(files, 1):
+              root = ET.parse(path).getroot()
+              lr = float(root.attrib.get("line-rate", 0)) * 100
+              br = float(root.attrib.get("branch-rate", 0)) * 100
+              print(f"| Suite #{idx} | {lr:.1f}% | {br:.1f}% |")
+          PY
 
       - name: Upload Coverage Artifact
         uses: actions/upload-artifact@v4

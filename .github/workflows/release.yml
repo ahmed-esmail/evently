@@ -1,0 +1,47 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  verify-and-release:
+    name: Verify & Publish GitHub Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore, Build & Test
+        run: |
+          dotnet restore Evently.CI.slnf
+          dotnet build Evently.CI.slnf --configuration Release --no-restore
+          dotnet test test/Evently.ArchitectureTests/Evently.ArchitectureTests.csproj --configuration Release --no-build
+          dotnet test test/Evently.Common.UnitTests/Evently.Common.UnitTests.csproj --configuration Release --no-build
+          dotnet test test/Evently.Api.UnitTests/Evently.Api.UnitTests.csproj --configuration Release --no-build
+          dotnet test src/Modules/Users/Evently.Modules.Users.UnitTests/Evently.Modules.Users.UnitTests.csproj --configuration Release --no-build
+          dotnet test src/Modules/Events/Evently.Modules.Events.UnitTests/Evently.Modules.Events.UnitTests.csproj --configuration Release --no-build
+          dotnet test src/Modules/Ticketing/Evently.Modules.Ticketing.UnitTests/Evently.Modules.Ticketing.UnitTests.csproj --configuration Release --no-build
+          dotnet test src/Modules/Attendance/Evently.Modules.Attendance.UnitTest/Evently.Modules.Attendance.UnitTests.csproj --configuration Release --no-build
+
+      - name: Verify API Docker Image
+        run: docker build -f src/API/Evently.Api/Dockerfile -t evently-api:${{ github.ref_name }} .
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          draft: false
+          prerelease: ${{ contains(github.ref_name, '-') }}
