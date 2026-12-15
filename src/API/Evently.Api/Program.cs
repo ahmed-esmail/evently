@@ -25,6 +25,8 @@ builder.Services.AddProblemDetails();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerDocumentation();
 builder.Services.AddApiCors(builder.Configuration);
+builder.Services.AddApiResponseCompression();
+builder.Services.AddGracefulShutdown(builder.Configuration);
 builder.Services.AddApiRateLimiting(builder.Configuration);
 
 Assembly[] moduleApplicationAssemblies = [
@@ -86,6 +88,8 @@ app.MapHealthChecks("health", new HealthCheckOptions
 app.UseCorrelationId();
 
 app.UseSecurityHeaders();
+
+app.UseResponseCompression();
 
 app.UseCors(CorsExtensions.DefaultPolicyName);
 
