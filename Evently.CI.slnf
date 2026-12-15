@@ -39,6 +39,7 @@
       "src\\Modules\\Users\\Evently.Modules.Users.IntegrationTests\\Evently.Modules.Users.IntegrationTests.csproj",
       "src\\Modules\\Users\\Evently.Modules.Users.Presentation\\Evently.Modules.Users.Presentation.csproj",
       "src\\Modules\\Users\\Evently.Modules.Users.UnitTests\\Evently.Modules.Users.UnitTests.csproj",
+      "test\\Evently.Api.UnitTests\\Evently.Api.UnitTests.csproj",
       "test\\Evently.ArchitectureTests\\Evently.ArchitectureTests.csproj",
       "test\\Evently.Common.UnitTests\\Evently.Common.UnitTests.csproj",
       "test\\Evently.IntegrationTests\\Evently.IntegrationTests.csproj"
