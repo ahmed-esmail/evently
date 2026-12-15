@@ -1,4 +1,6 @@
 using System.Reflection;
+using Asp.Versioning;
+using Asp.Versioning.Builder;
 using Evently.Api.Extensions;
 using Evently.Api.Middleware;
 using Evently.Api.OpenTelemetry;
@@ -23,6 +25,7 @@ builder.Services.AddProblemDetails();
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerDocumentation();
+builder.Services.AddEventlyApiVersioning();
 builder.Services.AddApiCors(builder.Configuration);
 builder.Services.AddApiResponseCompression();
 builder.Services.AddGracefulShutdown(builder.Configuration);
@@ -78,7 +81,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI();
 
-    app.MapOpenApi();
+    app.MapOpenApi().WithDocumentPerVersion();
     app.MapScalarApiReference();
 
     app.ApplyMigrations();
@@ -106,7 +109,16 @@ app.UseAuthorization();
 
 app.UseRateLimiter();
 
-app.MapEndpoints();
+ApiVersionSet apiVersionSet = app.NewApiVersionSet()
+    .HasApiVersion(new ApiVersion(1))
+    .ReportApiVersions()
+    .Build();
+
+RouteGroupBuilder versionedGroup = app
+    .MapGroup(string.Empty)
+    .WithApiVersionSet(apiVersionSet);
+
+app.MapEndpoints(versionedGroup);
 
 await app.RunAsync();
 
