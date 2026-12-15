@@ -8,4 +8,11 @@ internal static class MiddlewareExtensions
 
         return app;
     }
+
+    internal static IApplicationBuilder UseSecurityHeaders(this IApplicationBuilder app)
+    {
+        app.UseMiddleware<SecurityHeadersMiddleware>();
+
+        return app;
+    }
 }

@@ -24,6 +24,7 @@ builder.Services.AddProblemDetails();
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerDocumentation();
+builder.Services.AddApiCors(builder.Configuration);
 builder.Services.AddApiRateLimiting(builder.Configuration);
 
 Assembly[] moduleApplicationAssemblies = [
@@ -81,6 +82,10 @@ app.MapHealthChecks("health", new HealthCheckOptions
 {
     ResponseWriter = UIResponseWriter.WriteHealthCheckUIResponse
 });
+
+app.UseSecurityHeaders();
+
+app.UseCors(CorsExtensions.DefaultPolicyName);
 
 app.UseLogContext();
 
