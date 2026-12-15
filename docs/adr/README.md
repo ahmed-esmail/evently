@@ -10,3 +10,5 @@ This directory records the key architectural decisions made in **Evently**, incl
 | [0004](0004-transactional-outbox-and-idempotent-inbox.md) | Transactional Outbox and Idempotent Inbox via Quartz.NET | Accepted |
 | [0005](0005-masstransit-sagas-for-distributed-workflows.md) | MassTransit State Machine Sagas for Cross-Module Orchestration | Accepted |
 | [0006](0006-central-package-management-and-dotnet-10-lts.md) | Central Package Management and .NET 10 LTS Baseline | Accepted |
+| [0007](0007-pluggable-message-broker-transport.md) | Pluggable Message Broker Transport (In-Memory & RabbitMQ) | Accepted |
+| [0008](0008-api-resilience-security-and-versioning.md) | API Resilience, Security Hardening, Idempotency, and Versioning | Accepted |
