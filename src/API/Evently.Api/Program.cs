@@ -12,6 +12,7 @@ using Evently.Modules.Ticketing.Infrastructure;
 using Evently.Modules.Users.Infrastructure;
 using HealthChecks.UI.Client;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Scalar.AspNetCore;
 using Serilog;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
@@ -23,6 +24,7 @@ builder.Services.AddProblemDetails();
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerDocumentation();
+builder.Services.AddApiRateLimiting(builder.Configuration);
 
 Assembly[] moduleApplicationAssemblies = [
     Evently.Modules.Users.Application.AssemblyReference.Assembly,
@@ -69,6 +71,9 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI();
 
+    app.MapOpenApi();
+    app.MapScalarApiReference();
+
     app.ApplyMigrations();
 }
 
@@ -87,8 +92,10 @@ app.UseAuthentication();
 
 app.UseAuthorization();
 
+app.UseRateLimiter();
+
 app.MapEndpoints();
 
-app.Run();
+await app.RunAsync();
 
 public partial class Program;

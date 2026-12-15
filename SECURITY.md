@@ -6,7 +6,7 @@ Security updates and dependency patches are maintained on the default branch (`m
 
 | Version / Branch | Supported |
 | :--- | :--- |
-| `master` (.NET 8) | :white_check_mark: |
+| `master` (.NET 10 LTS) | :white_check_mark: |
 | Older commits / forks | :x: |
 
 ---

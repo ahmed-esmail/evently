@@ -4,7 +4,7 @@ This file summarizes the architectural invariants, key files, and build/test ver
 
 ## Project Summary
 
-Evently is a **.NET 8 Modular Monolith** reference application organized into four isolated business modules (`Users`, `Events`, `Ticketing`, `Attendance`), a shared technical kernel (`src/Common/Evently.Common.*`), and a single ASP.NET Core composition root (`src/API/Evently.Api`).
+Evently is a **.NET 10 LTS Modular Monolith** reference application organized into four isolated business modules (`Users`, `Events`, `Ticketing`, `Attendance`), a shared technical kernel (`src/Common/Evently.Common.*`), and a single ASP.NET Core composition root (`src/API/Evently.Api`).
 
 ## Hard Architectural Invariants
 
@@ -53,7 +53,9 @@ dotnet test src/Modules/Attendance/Evently.Modules.Attendance.ArchitectureTests/
 ## Key Files
 
 - `Directory.Build.props` — Solution-wide compiler, nullable, and SonarAnalyzer settings.
-- `src/API/Evently.Api/Program.cs` — Composition root registering all 4 modules, OpenTelemetry, Serilog, Health Checks, and Minimal APIs.
+- `Directory.Packages.props` — Central Package Management versions and transitive security pins.
+- `scripts/new-module.ps1` & `scripts/new-module.sh` — Cross-platform module scaffolding scripts.
+- `src/API/Evently.Api/Program.cs` — Composition root registering all 4 modules, OpenTelemetry, Serilog, Health Checks, Rate Limiting, Scalar/Swagger, and Minimal APIs.
 - `src/Common/Evently.Common.Infrastructure/InfrastructureConfiguration.cs` — Shared infrastructure (Npgsql, Redis, Quartz, MassTransit, OpenTelemetry).
 - `test/Evently.ArchitectureTests/Layers/ModuleTests.cs` — Cross-module dependency isolation rules.
-- `docs/ARCHITECTURE.md` — Full architectural reference.
+- `docs/ARCHITECTURE.md` & `docs/adr/` — Architectural reference and Architecture Decision Records.

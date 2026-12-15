@@ -93,12 +93,20 @@ Long-running cross-module processes use MassTransit state machines. `CancelEvent
 - **Identity Provider**: Keycloak (`evently` realm preconfigured in `.files/evently-realm-export.json`).
 - **Authentication**: ASP.NET Core JWT Bearer validation configured in `Evently.Common.Infrastructure.Authentication`.
 - **Authorization**: `CustomClaimsTransformation` resolves a user's fine-grained permissions (cached via `IPermissionService` / Redis) and attaches them as claims. Endpoints declare `.RequireAuthorization(Permissions.<Name>)`, enforced by `PermissionAuthorizationPolicyProvider` and `PermissionAuthorizationHandler`.
+- **Rate Limiting**: `RateLimitingExtensions` configures a partitioned fixed-window ASP.NET Core rate limiter per authenticated user or client IP (bypassing `/health`), returning standardized RFC 7807 `429 Too Many Requests` responses with `Retry-After` headers.
 
 ---
 
-## 6. Observability & Operations
+## 6. Observability, API Docs & Operations
 
 - **Distributed Tracing**: OpenTelemetry traces ASP.NET Core requests, outbound HTTP calls, EF Core commands, Npgsql queries, Redis operations, and MassTransit messages, exporting via OTLP (`OTEL_EXPORTER_OTLP_ENDPOINT`) to **Jaeger**.
 - **Structured Logging**: Serilog enriches logs with trace context (`LogContextTraceLoggingMiddleware`), machine name, and thread ID, outputting to Console and **Seq**.
+- **API Documentation**: Native `.NET 10` OpenAPI (`/openapi/v1.json`) with **Scalar** (`/scalar/v1`) and **Swagger UI** (`/swagger`) available in Development.
 - **Health Checks**: `/health` aggregates PostgreSQL, Redis, and Keycloak liveness using `AspNetCore.HealthChecks.UI.Client`.
 - **Error Handling**: `GlobalExceptionHandler` and `ApiResults` return standardized **RFC 7807 Problem Details** responses.
+
+---
+
+## 7. Architecture Decision Records
+
+For the rationale and trade-offs behind each major architectural choice, see the [Architecture Decision Records (ADRs)](adr/README.md).

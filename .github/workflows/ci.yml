@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [master]
   workflow_dispatch:
+    inputs:
+      run_integration_tests:
+        description: "Run Docker/Testcontainers integration tests"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -16,17 +21,17 @@ concurrency:
 
 jobs:
   build-and-test:
-    name: Build, Unit & Architecture Tests
+    name: Build, Architecture & Unit Tests (.NET 10)
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup .NET 8 SDK
+      - name: Setup .NET 10 SDK
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: "8.0.x"
+          dotnet-version: "10.0.x"
 
       - name: Restore dependencies
         run: dotnet restore Evently.CI.slnf
@@ -42,9 +47,52 @@ jobs:
           dotnet test src/Modules/Ticketing/Evently.Modules.Ticketing.ArchitectureTests/Evently.Modules.Ticketing.ArchitectureTests.csproj --configuration Release --no-build --verbosity normal
           dotnet test src/Modules/Attendance/Evently.Modules.Attendance.ArchitectureTests/Evently.Modules.Attendance.ArchitectureTests.csproj --configuration Release --no-build --verbosity normal
 
-      - name: Run Unit Tests
+      - name: Run Unit Tests with Code Coverage
         run: |
-          dotnet test src/Modules/Users/Evently.Modules.Users.UnitTests/Evently.Modules.Users.UnitTests.csproj --configuration Release --no-build --verbosity normal
-          dotnet test src/Modules/Events/Evently.Modules.Events.UnitTests/Evently.Modules.Events.UnitTests.csproj --configuration Release --no-build --verbosity normal
-          dotnet test src/Modules/Ticketing/Evently.Modules.Ticketing.UnitTests/Evently.Modules.Ticketing.UnitTests.csproj --configuration Release --no-build --verbosity normal
-          dotnet test src/Modules/Attendance/Evently.Modules.Attendance.UnitTest/Evently.Modules.Attendance.UnitTests.csproj --configuration Release --no-build --verbosity normal
+          mkdir -p TestResults
+          dotnet test src/Modules/Users/Evently.Modules.Users.UnitTests/Evently.Modules.Users.UnitTests.csproj --configuration Release --no-build --collect:"XPlat Code Coverage" --results-directory ./TestResults --verbosity normal
+          dotnet test src/Modules/Events/Evently.Modules.Events.UnitTests/Evently.Modules.Events.UnitTests.csproj --configuration Release --no-build --collect:"XPlat Code Coverage" --results-directory ./TestResults --verbosity normal
+          dotnet test src/Modules/Ticketing/Evently.Modules.Ticketing.UnitTests/Evently.Modules.Ticketing.UnitTests.csproj --configuration Release --no-build --collect:"XPlat Code Coverage" --results-directory ./TestResults --verbosity normal
+          dotnet test src/Modules/Attendance/Evently.Modules.Attendance.UnitTest/Evently.Modules.Attendance.UnitTests.csproj --configuration Release --no-build --collect:"XPlat Code Coverage" --results-directory ./TestResults --verbosity normal
+
+      - name: Upload Coverage Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: code-coverage-reports
+          path: TestResults/**/coverage.cobertura.xml
+          retention-days: 14
+
+  docker-build:
+    name: Verify API Docker Image
+    runs-on: ubuntu-latest
+    needs: build-and-test
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -f src/API/Evently.Api/Dockerfile -t evently-api:ci .
+
+  integration-tests:
+    name: Integration Tests (Testcontainers)
+    runs-on: ubuntu-latest
+    needs: build-and-test
+    if: github.event_name == 'workflow_dispatch' && inputs.run_integration_tests
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore & Build
+        run: |
+          dotnet restore Evently.CI.slnf
+          dotnet build Evently.CI.slnf --configuration Release --no-restore
+
+      - name: Run Cross-Module Integration Tests
+        run: dotnet test test/Evently.IntegrationTests/Evently.IntegrationTests.csproj --configuration Release --no-build --verbosity normal

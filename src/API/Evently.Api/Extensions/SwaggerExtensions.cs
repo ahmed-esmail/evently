@@ -1,4 +1,4 @@
-﻿using Microsoft.OpenApi.Models;
+﻿using Microsoft.OpenApi;
 
 namespace Evently.Api.Extensions;
 
@@ -6,6 +6,8 @@ internal static class SwaggerExtensions
 {
     internal static IServiceCollection AddSwaggerDocumentation(this IServiceCollection services)
     {
+        services.AddOpenApi();
+
         services.AddSwaggerGen(options =>
         {
             options.SwaggerDoc("v1", new OpenApiInfo

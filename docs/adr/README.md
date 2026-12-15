@@ -1,0 +1,12 @@
+# Architecture Decision Records (ADRs)
+
+This directory records the key architectural decisions made in **Evently**, including context, trade-offs, and consequences.
+
+| ADR | Title | Status |
+| :--- | :--- | :--- |
+| [0001](0001-modular-monolith-architecture.md) | Modular Monolith Architecture with Automated Boundary Enforcement | Accepted |
+| [0002](0002-schema-per-module-data-isolation.md) | Schema-per-Module Logical Data Isolation in PostgreSQL | Accepted |
+| [0003](0003-cqrs-with-ef-core-and-dapper.md) | CQRS with EF Core for Writes and Dapper for Reads | Accepted |
+| [0004](0004-transactional-outbox-and-idempotent-inbox.md) | Transactional Outbox and Idempotent Inbox via Quartz.NET | Accepted |
+| [0005](0005-masstransit-sagas-for-distributed-workflows.md) | MassTransit State Machine Sagas for Cross-Module Orchestration | Accepted |
+| [0006](0006-central-package-management-and-dotnet-10-lts.md) | Central Package Management and .NET 10 LTS Baseline | Accepted |

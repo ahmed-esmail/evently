@@ -8,6 +8,42 @@ updates:
     labels:
       - "dependencies"
       - "dotnet"
+    groups:
+      microsoft-dotnet:
+        patterns:
+          - "Microsoft.*"
+          - "Npgsql.*"
+          - "EFCore.*"
+          - "AspNetCore.HealthChecks.*"
+      opentelemetry:
+        patterns:
+          - "OpenTelemetry.*"
+      serilog:
+        patterns:
+          - "Serilog*"
+      testing:
+        patterns:
+          - "xunit*"
+          - "Bogus"
+          - "NSubstitute"
+          - "FluentAssertions"
+          - "coverlet.*"
+          - "Testcontainers.*"
+    ignore:
+      # Keep permissive OSS-licensed major versions
+      - dependency-name: "MediatR"
+        versions: [">= 13.0.0"]
+      - dependency-name: "MassTransit*"
+        versions: [">= 9.0.0"]
+      - dependency-name: "FluentAssertions"
+        versions: [">= 8.0.0"]
+      # Stay on .NET 10 LTS packages
+      - dependency-name: "Microsoft.*"
+        versions: [">= 11.0.0"]
+      - dependency-name: "Npgsql.*"
+        versions: [">= 11.0.0"]
+      - dependency-name: "EFCore.*"
+        versions: [">= 11.0.0"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
@@ -26,3 +62,9 @@ updates:
     labels:
       - "dependencies"
       - "docker"
+    ignore:
+      # Stay on .NET 10 LTS container base images
+      - dependency-name: "mcr.microsoft.com/dotnet/aspnet"
+        versions: [">= 11.0"]
+      - dependency-name: "mcr.microsoft.com/dotnet/sdk"
+        versions: [">= 11.0"]

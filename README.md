@@ -1,11 +1,12 @@
 # Evently — .NET Modular Monolith Reference Application
 
 [![CI](https://github.com/ahmed-esmail/evently/actions/workflows/ci.yml/badge.svg)](https://github.com/ahmed-esmail/evently/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/ahmed-esmail/evently/actions/workflows/codeql.yml/badge.svg)](https://github.com/ahmed-esmail/evently/actions/workflows/codeql.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![.NET 8](https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
+[![.NET 10 LTS](https://img.shields.io/badge/.NET-10.0%20LTS-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-**Evently** is an open-source reference application demonstrating how to design, build, test, and operate a production-grade **Modular Monolith** in **.NET 8** using **Clean Architecture**, **Domain-Driven Design (DDD)**, **CQRS**, **Event-Driven Messaging**, and **automated architecture enforcement**.
+**Evently** is an open-source reference application and starter kit demonstrating how to design, build, test, and operate a production-grade **Modular Monolith** in **.NET 10 LTS** using **Clean Architecture**, **Domain-Driven Design (DDD)**, **CQRS**, **Event-Driven Messaging**, and **automated architecture enforcement**.
 
 Designed for developers, architects, and teams looking for a practical blueprint to structure maintainable monolithic backends that stay cleanly decoupled — and remain ready to evolve into distributed services if and when scale demands it.
 
@@ -20,6 +21,7 @@ Designed for developers, architects, and teams looking for a practical blueprint
 - [Key Architectural Patterns & Features](#key-architectural-patterns--features)
 - [Tech Stack](#tech-stack)
 - [Project Structure](#project-structure)
+- [Scaffolding a New Module](#scaffolding-a-new-module)
 - [Getting Started](#getting-started)
   - [Prerequisites](#prerequisites)
   - [Run with Docker Compose (Recommended)](#run-with-docker-compose-recommended)
@@ -43,7 +45,7 @@ Many real-world teams struggle with the gap between an unstructured monolith ("b
 - **Reliable Cross-Module Messaging**: Modules communicate asynchronously through strongly typed `IntegrationEvents` backed by **Transactional Outbox**, **Idempotent Inbox**, **Quartz.NET** background processors, and **MassTransit** (including a Redis-persisted Saga state machine for distributed event cancellation).
 - **Production Observability & Security**: Built-in **Keycloak** OAuth2/OIDC authentication with permission-based authorization, **OpenTelemetry** tracing exported to **Jaeger**, **Serilog** structured logging exported to **Seq**, and readiness **Health Checks**.
 
-For a deeper technical walkthrough, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+For a deeper technical walkthrough, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and our [Architecture Decision Records (ADRs)](docs/adr/README.md).
 
 ---
 
@@ -53,7 +55,7 @@ For a deeper technical walkthrough, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE
 flowchart TB
     Client["HTTP Clients / Swagger / Postman"] --> API["Evently.Api (Composition Root & Minimal APIs)"]
 
-    subgraph Monolith["Evently Modular Monolith (.NET 8)"]
+    subgraph Monolith["Evently Modular Monolith (.NET 10 LTS)"]
         API --> Users["Users Module\n(schema: users)"]
         API --> Events["Events Module\n(schema: events)"]
         API --> Ticketing["Ticketing Module\n(schema: ticketing)"]
@@ -111,8 +113,8 @@ sequenceDiagram
 - **CQRS with MediatR**: Explicit separation of Commands (EF Core write model) and Queries (Dapper read model) with cross-cutting pipeline behaviors for validation (`FluentValidation`), structured request logging (`Serilog`), and exception handling.
 - **Transactional Outbox & Idempotent Inbox**: `InsertOutboxMessagesInterceptor` captures domain events atomically inside the same database transaction as state changes; Quartz.NET background jobs process Outbox and Inbox messages with consumer deduplication.
 - **Automated Architecture Tests**: Solution-wide and per-module `NetArchTest` suites prevent illegal cross-module dependencies and enforce layer/naming conventions.
-- **Permission-Based Authorization**: JWT Bearer authentication integrated with Keycloak, enriched via `IClaimsTransformation` and enforced per Minimal API endpoint with `PermissionAuthorizationHandler`.
-- **Strict Static Analysis**: `TreatWarningsAsErrors`, `EnforceCodeStyleInBuild`, `.editorconfig`, and `SonarAnalyzer.CSharp` enabled across all projects via `Directory.Build.props`.
+- **Permission-Based Authorization & Rate Limiting**: JWT Bearer authentication integrated with Keycloak, enriched via `IClaimsTransformation`, enforced per Minimal API endpoint with `PermissionAuthorizationHandler`, and protected by configurable ASP.NET Core fixed-window **Rate Limiting** returning RFC 7807 `429 Too Many Requests` responses.
+- **Central Package Management & Strict Static Analysis**: All NuGet versions are centrally managed in `Directory.Packages.props` (with transitive security pinning and permissive OSS-licensed dependencies), alongside `TreatWarningsAsErrors`, `EnforceCodeStyleInBuild`, `.editorconfig`, `SonarAnalyzer.CSharp`, and GitHub **CodeQL** scanning.
 
 ---
 
@@ -120,13 +122,13 @@ sequenceDiagram
 
 | Category | Technologies |
 | :--- | :--- |
-| **Framework & Language** | .NET 8, C# 12, ASP.NET Core Minimal APIs |
-| **Data Access** | PostgreSQL, Entity Framework Core 8 (writes), Dapper (reads), Redis (distributed cache) |
+| **Framework & Language** | .NET 10 LTS, C# 14, ASP.NET Core Minimal APIs, Native OpenAPI + Scalar + Swagger UI, Rate Limiting |
+| **Data Access** | PostgreSQL, Entity Framework Core 10 (writes), Dapper (reads), Redis (distributed cache) |
 | **Messaging & Scheduling** | MassTransit (In-Memory Bus + Redis Saga Repository), Quartz.NET, MediatR |
 | **Validation & Mapping** | FluentValidation, Scrutor |
-| **Auth & Security** | Keycloak (OAuth2 / OIDC), ASP.NET Core JWT Bearer, Custom Permission Policies |
+| **Auth & Security** | Keycloak (OAuth2 / OIDC), ASP.NET Core JWT Bearer, Custom Permission Policies, CodeQL |
 | **Observability** | OpenTelemetry (ASP.NET Core, EF Core, Npgsql, Redis, HttpClient, MassTransit), Jaeger, Serilog, Seq, ASP.NET Core Health Checks |
-| **Testing & Quality** | xUnit, NetArchTest, Testcontainers (PostgreSQL, Redis, Keycloak), FluentAssertions, Bogus, SonarAnalyzer.CSharp |
+| **Testing & Quality** | xUnit, NetArchTest, Testcontainers (PostgreSQL, Redis, Keycloak), FluentAssertions, Bogus, Coverlet, SonarAnalyzer.CSharp |
 
 ---
 
@@ -135,8 +137,9 @@ sequenceDiagram
 ```text
 Evently/
 ├── .files/                         # Keycloak realm export (evently-realm-export.json)
-├── .github/                        # CI workflows, Dependabot, Issue & PR templates
-├── docs/                           # Architecture documentation
+├── .github/                        # CI, CodeQL, Dependabot, Issue & PR templates
+├── docs/                           # Architecture guide & ADRs (docs/adr/)
+├── scripts/                        # Module scaffolding scripts (new-module.ps1 / new-module.sh)
 ├── src/
 │   ├── API/
 │   │   └── Evently.Api/            # Composition root, middleware, health checks, module configs
@@ -154,8 +157,26 @@ Evently/
 │   ├── Evently.ArchitectureTests/  # Cross-module boundary enforcement tests
 │   └── Evently.IntegrationTests/   # End-to-end cross-module integration tests
 ├── Directory.Build.props           # Shared SDK, nullable, analyzer, and warnings-as-errors settings
+├── Directory.Packages.props        # Central Package Management & transitive security pins
 ├── docker-compose.yml              # Full local stack (API, Postgres, Keycloak, Redis, Seq, Jaeger)
-└── Evently.sln                     # Solution file (39 projects)
+├── Evently.CI.slnf                 # Cross-platform CLI/CI solution filter (39 projects)
+└── Evently.sln                     # Visual Studio solution file
+```
+
+---
+
+## Scaffolding a New Module
+
+Evently includes cross-platform scaffolding scripts so you can generate a complete, architecture-test-compliant Clean Architecture module (`Domain`, `Application`, `IntegrationEvents`, `Presentation`, `Infrastructure`, `UnitTests`, `ArchitectureTests`) wired into `Evently.sln` and `Evently.CI.slnf` in a single command:
+
+```powershell
+# PowerShell (Windows / macOS / Linux)
+./scripts/new-module.ps1 -Name Notifications
+```
+
+```bash
+# Bash (macOS / Linux)
+./scripts/new-module.sh Notifications
 ```
 
 ---
@@ -164,7 +185,7 @@ Evently/
 
 ### Prerequisites
 
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (required for running infrastructure containers and integration tests)
 - Optional: Visual Studio 2022, JetBrains Rider, or VS Code with C# Dev Kit
 
@@ -202,7 +223,7 @@ dotnet run --project src/API/Evently.Api/Evently.Api.csproj
 
 | Service | URL | Notes |
 | :--- | :--- | :--- |
-| **Evently API (HTTP)** | `http://localhost:5000` | Swagger UI available at `/swagger` in Development |
+| **Evently API (HTTP)** | `http://localhost:5000` | Scalar API Reference at `/scalar/v1`, Swagger UI at `/swagger`, OpenAPI JSON at `/openapi/v1.json` |
 | **Evently API (HTTPS)** | `https://localhost:5001` | Health checks available at `/health` |
 | **Keycloak Admin Console** | `http://localhost:18080` | Dev credentials: `admin` / `admin` (realm: `evently`) |
 | **Seq (Logs)** | `http://localhost:8081` | Structured request & background job logs |
@@ -245,12 +266,13 @@ dotnet test test/Evently.IntegrationTests/Evently.IntegrationTests.csproj
 
 Planned improvements and open areas where community contributions are welcome:
 
-- [ ] Upgrade target framework & dependencies to **.NET 9 / .NET 10 LTS**
+- [x] Upgrade target framework & dependencies to **.NET 10 LTS** with Central Package Management
+- [x] Add built-in **API Rate Limiting** and **Scalar / Native OpenAPI** documentation
+- [x] Add **code coverage reporting**, **Docker build verification**, and **CodeQL** security scanning in CI
+- [x] Add a **module scaffolding CLI** (`scripts/new-module.ps1` / `scripts/new-module.sh`) and **Architecture Decision Records** (`docs/adr/`)
 - [ ] Add optional **RabbitMQ / Azure Service Bus** transport profile alongside MassTransit In-Memory
-- [ ] Expand **API rate limiting**, **idempotency keys**, and **API versioning**
-- [ ] Add **OpenAPI / Scalar** documentation enhancements and contract tests
-- [ ] Add **code coverage reporting** and **CodeQL** security scanning in CI
-- [ ] Add a lightweight **developer CLI / module scaffolding template** for generating new modules
+- [ ] Add **API versioning** and **idempotency keys** for write endpoints
+- [ ] Expand **contract tests** and end-to-end Testcontainers scenarios
 
 ---
 
