@@ -34,8 +34,10 @@ Run these before concluding any code change:
 # Build all application and test projects (Evently.CI.slnf excludes Visual Studio's docker-compose.dcproj)
 dotnet build Evently.CI.slnf --configuration Release
 
-# Run cross-module Architecture Tests
+# Run cross-module & Common kernel Architecture Tests and Common/API Unit Tests
 dotnet test test/Evently.ArchitectureTests/Evently.ArchitectureTests.csproj --configuration Release
+dotnet test test/Evently.Common.UnitTests/Evently.Common.UnitTests.csproj --configuration Release
+dotnet test test/Evently.Api.UnitTests/Evently.Api.UnitTests.csproj --configuration Release
 
 # Run all per-module Unit & Architecture Tests
 dotnet test src/Modules/Users/Evently.Modules.Users.UnitTests/Evently.Modules.Users.UnitTests.csproj --configuration Release

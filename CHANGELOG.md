@@ -7,14 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-16
+
 ### Added
 - Open-source governance and community health files (`LICENSE`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CHANGELOG.md`).
-- Comprehensive architecture guide in `docs/ARCHITECTURE.md` and Architecture Decision Records in `docs/adr/`.
+- Comprehensive architecture guide in `docs/ARCHITECTURE.md` and 8 Architecture Decision Records in `docs/adr/`.
 - Cross-platform module scaffolding scripts (`scripts/new-module.ps1` and `scripts/new-module.sh`).
 - Central Package Management (`Directory.Packages.props`) with transitive security pinning.
-- Built-in ASP.NET Core Rate Limiting (RFC 7807 `429` responses) and native `.NET 10` OpenAPI + Scalar API Reference UI (`/scalar/v1`).
+- Production HTTP edge hardening: ASP.NET Core **Rate Limiting** (RFC 7807 `429`), **OWASP Security Headers**, configurable **CORS**, **Correlation ID** propagation (`X-Correlation-Id` / `X-Trace-Id`), **Brotli/Gzip** response compression, graceful shutdown timeout, and Kubernetes-ready `/health/live` & `/health/ready` probes.
+- Reusable **Idempotency Key** endpoint filter (`X-Idempotency-Key`, wired to `POST /orders`).
+- **ASP.NET Core API Versioning** (`Asp.Versioning.Http` + `Asp.Versioning.OpenApi`) with native `.NET 10` per-version OpenAPI documents and **Scalar** API Reference UI (`/scalar/v1`).
+- **OpenTelemetry Metrics** & .NET runtime instrumentation alongside distributed tracing.
+- Configurable **RabbitMQ** transport profile for MassTransit (`MessageBroker:Transport=RabbitMQ`), Docker Compose service healthchecks, and production compose override (`docker-compose.prod.yml` + `.env.example`).
+- Dedicated `Evently.Common.UnitTests` (23 tests), `Evently.Api.UnitTests` (5 tests), and Common kernel `NetArchTest` isolation rules.
 - Repository engineering quick-reference in `AGENTS.md`.
-- GitHub Actions CI pipeline (build, architecture tests, unit tests with code coverage, Docker image verification, optional Testcontainers integration tests), GitHub CodeQL C# workflow, grouped Dependabot config, Issue templates, and Pull Request template.
+- GitHub Actions CI pipeline (build, architecture tests, unit tests with coverage summary & artifacts, Docker image verification, optional Testcontainers integration tests), GitHub CodeQL C# workflow, tag-based Release workflow (`.github/workflows/release.yml`), grouped Dependabot config, Issue templates, and Pull Request template.
 - `.gitignore` covering .NET build outputs, IDE user files, and local container volumes.
 
 ### Changed

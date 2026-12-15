@@ -43,7 +43,7 @@ Many real-world teams struggle with the gap between an unstructured monolith ("b
 - **Strict Module Isolation**: Four independent domain modules (`Users`, `Events`, `Ticketing`, `Attendance`) that never reference each other's internals — enforced automatically by `NetArchTest` rules in CI.
 - **Logical Data Isolation**: Each module owns its own PostgreSQL schema (`users`, `events`, `ticketing`, `attendance`) and EF Core `DbContext`.
 - **Reliable Cross-Module Messaging**: Modules communicate asynchronously through strongly typed `IntegrationEvents` backed by **Transactional Outbox**, **Idempotent Inbox**, **Quartz.NET** background processors, and **MassTransit** (including a Redis-persisted Saga state machine for distributed event cancellation).
-- **Production Observability & Security**: Built-in **Keycloak** OAuth2/OIDC authentication with permission-based authorization, **OpenTelemetry** tracing exported to **Jaeger**, **Serilog** structured logging exported to **Seq**, and readiness **Health Checks**.
+- **Production Observability, Resilience & Security**: Built-in **Keycloak** OAuth2/OIDC authentication with permission-based authorization, ASP.NET Core **Rate Limiting**, **Idempotency Keys** (`X-Idempotency-Key`), **API Versioning**, **Security Headers**, **Correlation ID** propagation, **Brotli/Gzip** compression, **OpenTelemetry** tracing & metrics exported via OTLP, **Serilog** structured logging exported to **Seq**, and Kubernetes-ready **Liveness/Readiness Health Checks**.
 
 For a deeper technical walkthrough, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and our [Architecture Decision Records (ADRs)](docs/adr/README.md).
 
@@ -113,7 +113,9 @@ sequenceDiagram
 - **CQRS with MediatR**: Explicit separation of Commands (EF Core write model) and Queries (Dapper read model) with cross-cutting pipeline behaviors for validation (`FluentValidation`), structured request logging (`Serilog`), and exception handling.
 - **Transactional Outbox & Idempotent Inbox**: `InsertOutboxMessagesInterceptor` captures domain events atomically inside the same database transaction as state changes; Quartz.NET background jobs process Outbox and Inbox messages with consumer deduplication.
 - **Automated Architecture Tests**: Solution-wide and per-module `NetArchTest` suites prevent illegal cross-module dependencies and enforce layer/naming conventions.
-- **Permission-Based Authorization & Rate Limiting**: JWT Bearer authentication integrated with Keycloak, enriched via `IClaimsTransformation`, enforced per Minimal API endpoint with `PermissionAuthorizationHandler`, and protected by configurable ASP.NET Core fixed-window **Rate Limiting** returning RFC 7807 `429 Too Many Requests` responses.
+- **Permission-Based Authorization, Rate Limiting & Edge Hardening**: JWT Bearer authentication integrated with Keycloak, enriched via `IClaimsTransformation`, enforced per Minimal API endpoint with `PermissionAuthorizationHandler`, protected by configurable ASP.NET Core **Rate Limiting** (`429`), **OWASP Security Headers**, configurable **CORS**, **Correlation ID** propagation (`X-Correlation-Id` / `X-Trace-Id`), **Brotli/Gzip** response compression, and **API Versioning** (`X-Api-Version` / `?api-version=1`).
+- **Idempotent Write Endpoints**: Reusable `IdempotencyFilter` (`X-Idempotency-Key` GUID header) backed by `ICacheService` replays cached 2xx responses with `X-Idempotent-Replayed: true` (wired to `POST /orders`).
+- **Pluggable Message Broker Transport**: Runs MassTransit In-Memory out of the box for fast local onboarding, or switches to **RabbitMQ** via configuration (`MessageBroker:Transport=RabbitMQ` + `docker compose --profile rabbitmq up`) with zero module code changes.
 - **Central Package Management & Strict Static Analysis**: All NuGet versions are centrally managed in `Directory.Packages.props` (with transitive security pinning and permissive OSS-licensed dependencies), alongside `TreatWarningsAsErrors`, `EnforceCodeStyleInBuild`, `.editorconfig`, `SonarAnalyzer.CSharp`, and GitHub **CodeQL** scanning.
 
 ---
@@ -122,13 +124,13 @@ sequenceDiagram
 
 | Category | Technologies |
 | :--- | :--- |
-| **Framework & Language** | .NET 10 LTS, C# 14, ASP.NET Core Minimal APIs, Native OpenAPI + Scalar + Swagger UI, Rate Limiting |
+| **Framework & Language** | .NET 10 LTS, C# 14, ASP.NET Core Minimal APIs, Native OpenAPI + Scalar + Swagger UI, API Versioning, Rate Limiting, Brotli/Gzip Compression |
 | **Data Access** | PostgreSQL, Entity Framework Core 10 (writes), Dapper (reads), Redis (distributed cache) |
-| **Messaging & Scheduling** | MassTransit (In-Memory Bus + Redis Saga Repository), Quartz.NET, MediatR |
+| **Messaging & Scheduling** | MassTransit (In-Memory or RabbitMQ + Redis Saga Repository), Quartz.NET, MediatR |
 | **Validation & Mapping** | FluentValidation, Scrutor |
-| **Auth & Security** | Keycloak (OAuth2 / OIDC), ASP.NET Core JWT Bearer, Custom Permission Policies, CodeQL |
-| **Observability** | OpenTelemetry (ASP.NET Core, EF Core, Npgsql, Redis, HttpClient, MassTransit), Jaeger, Serilog, Seq, ASP.NET Core Health Checks |
-| **Testing & Quality** | xUnit, NetArchTest, Testcontainers (PostgreSQL, Redis, Keycloak), FluentAssertions, Bogus, Coverlet, SonarAnalyzer.CSharp |
+| **Auth & Security** | Keycloak (OAuth2 / OIDC), ASP.NET Core JWT Bearer, Custom Permission Policies, OWASP Security Headers, CodeQL |
+| **Observability** | OpenTelemetry Tracing & Metrics (ASP.NET Core, EF Core, Npgsql, Redis, Runtime, HttpClient, MassTransit), Jaeger, Serilog, Seq, Kubernetes Liveness/Readiness Health Checks |
+| **Testing & Quality** | xUnit, NetArchTest, Testcontainers (PostgreSQL, Redis, Keycloak), FluentAssertions, Bogus, NSubstitute, Coverlet, SonarAnalyzer.CSharp |
 
 ---
 
@@ -154,12 +156,15 @@ Evently/
 │       ├── Ticketing/              # Domain, Application, Infrastructure, Presentation, IntegrationEvents + Unit/Arch/Integration Tests
 │       └── Attendance/             # Domain, Application, Infrastructure, Presentation, IntegrationEvents + Unit/Arch/Integration Tests
 ├── test/
-│   ├── Evently.ArchitectureTests/  # Cross-module boundary enforcement tests
+│   ├── Evently.Api.UnitTests/      # API middleware & error handler unit tests
+│   ├── Evently.ArchitectureTests/  # Cross-module & Common kernel boundary tests
+│   ├── Evently.Common.UnitTests/   # Shared kernel (Result, Entity, Cache, Idempotency, ApiResults) tests
 │   └── Evently.IntegrationTests/   # End-to-end cross-module integration tests
 ├── Directory.Build.props           # Shared SDK, nullable, analyzer, and warnings-as-errors settings
 ├── Directory.Packages.props        # Central Package Management & transitive security pins
-├── docker-compose.yml              # Full local stack (API, Postgres, Keycloak, Redis, Seq, Jaeger)
-├── Evently.CI.slnf                 # Cross-platform CLI/CI solution filter (39 projects)
+├── docker-compose.yml              # Local stack (API, Postgres, Keycloak, Redis, Seq, Jaeger, optional RabbitMQ)
+├── docker-compose.prod.yml         # Production compose override with env-var secret injection
+├── Evently.CI.slnf                 # Cross-platform CLI/CI solution filter (41 projects)
 └── Evently.sln                     # Visual Studio solution file
 ```
 
@@ -197,7 +202,12 @@ The fastest way to launch the entire system (API + PostgreSQL + Keycloak + Redis
 git clone https://github.com/ahmed-esmail/evently.git
 cd evently
 docker compose up --build
+
+# Or launch with the optional RabbitMQ broker profile:
+docker compose --profile rabbitmq up --build
 ```
+
+For production-style deployments using environment-variable secret injection, see `docker-compose.prod.yml` and `.env.example`.
 
 In `Development` mode, `Evently.Api` automatically applies EF Core migrations for all four modules on startup and imports the Keycloak realm from `.files/evently-realm-export.json`.
 
@@ -224,10 +234,11 @@ dotnet run --project src/API/Evently.Api/Evently.Api.csproj
 | Service | URL | Notes |
 | :--- | :--- | :--- |
 | **Evently API (HTTP)** | `http://localhost:5000` | Scalar API Reference at `/scalar/v1`, Swagger UI at `/swagger`, OpenAPI JSON at `/openapi/v1.json` |
-| **Evently API (HTTPS)** | `https://localhost:5001` | Health checks available at `/health` |
+| **Evently API (HTTPS)** | `https://localhost:5001` | Health checks at `/health`, `/health/live`, and `/health/ready` |
 | **Keycloak Admin Console** | `http://localhost:18080` | Dev credentials: `admin` / `admin` (realm: `evently`) |
 | **Seq (Logs)** | `http://localhost:8081` | Structured request & background job logs |
 | **Jaeger UI (Traces)** | `http://localhost:16686` | Distributed OpenTelemetry traces across modules |
+| **RabbitMQ UI (Optional)** | `http://localhost:15672` | Enabled via `--profile rabbitmq` (`guest` / `guest`) |
 | **PostgreSQL** | `localhost:5432` | Database `evently` (`postgres` / `postgres`) |
 | **Redis** | `localhost:6379` | Distributed cache & MassTransit Saga state |
 
@@ -267,12 +278,13 @@ dotnet test test/Evently.IntegrationTests/Evently.IntegrationTests.csproj
 Planned improvements and open areas where community contributions are welcome:
 
 - [x] Upgrade target framework & dependencies to **.NET 10 LTS** with Central Package Management
-- [x] Add built-in **API Rate Limiting** and **Scalar / Native OpenAPI** documentation
-- [x] Add **code coverage reporting**, **Docker build verification**, and **CodeQL** security scanning in CI
-- [x] Add a **module scaffolding CLI** (`scripts/new-module.ps1` / `scripts/new-module.sh`) and **Architecture Decision Records** (`docs/adr/`)
-- [ ] Add optional **RabbitMQ / Azure Service Bus** transport profile alongside MassTransit In-Memory
-- [ ] Add **API versioning** and **idempotency keys** for write endpoints
-- [ ] Expand **contract tests** and end-to-end Testcontainers scenarios
+- [x] Add built-in **API Rate Limiting**, **Security Headers**, **Correlation IDs**, **Idempotency Keys**, **API Versioning**, and **Scalar / Native OpenAPI** documentation
+- [x] Add **OpenTelemetry Metrics**, **Kubernetes Liveness/Readiness probes**, **code coverage reporting**, **Docker build verification**, and **CodeQL** security scanning in CI
+- [x] Add a **RabbitMQ transport profile** alongside MassTransit In-Memory and a **production Compose override**
+- [x] Add a **module scaffolding CLI** (`scripts/new-module.ps1` / `scripts/new-module.sh`), **Common/API unit test suites**, and **Architecture Decision Records** (`docs/adr/`)
+- [ ] Add **Azure Service Bus / Kafka** transport examples
+- [ ] Add **OpenAPI contract & snapshot testing** across API versions
+- [ ] Add **Helm chart / Kubernetes deployment manifests** for cloud-native rollouts
 
 ---
 

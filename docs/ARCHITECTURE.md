@@ -93,17 +93,22 @@ Long-running cross-module processes use MassTransit state machines. `CancelEvent
 - **Identity Provider**: Keycloak (`evently` realm preconfigured in `.files/evently-realm-export.json`).
 - **Authentication**: ASP.NET Core JWT Bearer validation configured in `Evently.Common.Infrastructure.Authentication`.
 - **Authorization**: `CustomClaimsTransformation` resolves a user's fine-grained permissions (cached via `IPermissionService` / Redis) and attaches them as claims. Endpoints declare `.RequireAuthorization(Permissions.<Name>)`, enforced by `PermissionAuthorizationPolicyProvider` and `PermissionAuthorizationHandler`.
-- **Rate Limiting**: `RateLimitingExtensions` configures a partitioned fixed-window ASP.NET Core rate limiter per authenticated user or client IP (bypassing `/health`), returning standardized RFC 7807 `429 Too Many Requests` responses with `Retry-After` headers.
+- **Edge Hardening**:
+  - `RateLimitingExtensions`: Partitioned fixed-window ASP.NET Core rate limiter per authenticated user or client IP (bypassing `/health*`), returning standardized RFC 7807 `429 Too Many Requests` responses with `Retry-After` headers.
+  - `SecurityHeadersMiddleware` & `CorsExtensions`: OWASP defense-in-depth HTTP headers (`nosniff`, `DENY`, `Referrer-Policy`, `Permissions-Policy`) and configuration-driven CORS.
+  - `IdempotencyFilter`: Reusable `X-Idempotency-Key` GUID filter backed by `ICacheService` for safe write retries (wired to `POST /orders`).
+  - `ApiVersioningExtensions`: `Asp.Versioning.Http` + `Asp.Versioning.OpenApi` (`v1` default, `X-Api-Version` header or `api-version` query parameter).
 
 ---
 
 ## 6. Observability, API Docs & Operations
 
-- **Distributed Tracing**: OpenTelemetry traces ASP.NET Core requests, outbound HTTP calls, EF Core commands, Npgsql queries, Redis operations, and MassTransit messages, exporting via OTLP (`OTEL_EXPORTER_OTLP_ENDPOINT`) to **Jaeger**.
-- **Structured Logging**: Serilog enriches logs with trace context (`LogContextTraceLoggingMiddleware`), machine name, and thread ID, outputting to Console and **Seq**.
-- **API Documentation**: Native `.NET 10` OpenAPI (`/openapi/v1.json`) with **Scalar** (`/scalar/v1`) and **Swagger UI** (`/swagger`) available in Development.
-- **Health Checks**: `/health` aggregates PostgreSQL, Redis, and Keycloak liveness using `AspNetCore.HealthChecks.UI.Client`.
-- **Error Handling**: `GlobalExceptionHandler` and `ApiResults` return standardized **RFC 7807 Problem Details** responses.
+- **Distributed Tracing & Metrics**: OpenTelemetry traces ASP.NET Core requests, outbound HTTP calls, EF Core commands, Npgsql queries, Redis operations, and MassTransit messages, and collects ASP.NET Core, HttpClient, Npgsql, and .NET Runtime metrics — exporting via OTLP (`OTEL_EXPORTER_OTLP_ENDPOINT`).
+- **Structured Logging & Correlation**: `CorrelationIdMiddleware` propagates `X-Correlation-Id` and `X-Trace-Id` across HTTP headers, `Activity.Current`, and Serilog `LogContext`, outputting to Console and **Seq**.
+- **Pluggable Broker Transport**: MassTransit runs In-Memory by default or switches to **RabbitMQ** via `MessageBroker:Transport=RabbitMQ` (`docker compose --profile rabbitmq up`).
+- **API Documentation**: Native `.NET 10` per-version OpenAPI (`/openapi/v1.json`) with **Scalar** (`/scalar/v1`) and **Swagger UI** (`/swagger`) available in Development.
+- **Health Checks & Performance**: Kubernetes-ready `/health/live`, `/health/ready`, and `/health` probes, Brotli/Gzip response compression, and configurable graceful shutdown timeout (`30s`).
+- **Error Handling**: `GlobalExceptionHandler` and `ApiResults` return standardized **RFC 7807 Problem Details** enriched with `correlationId` and `traceId`.
 
 ---
 
