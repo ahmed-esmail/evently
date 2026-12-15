@@ -1,0 +1,31 @@
+# Production override example — supply all secrets via environment variables or a secret store.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile rabbitmq up -d
+
+services:
+  evently.api:
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__Database=Host=evently.database;Port=5432;Database=${POSTGRES_DB:-evently};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      - ConnectionStrings__Cache=${REDIS_CONNECTION:-evently.redis:6379}
+      - MessageBroker__Transport=${MESSAGE_BROKER_TRANSPORT:-RabbitMQ}
+      - MessageBroker__RabbitMq__Host=${RABBITMQ_HOST:-amqp://evently.rabbitmq:5672}
+      - MessageBroker__RabbitMq__Username=${RABBITMQ_USER:?RABBITMQ_USER is required}
+      - MessageBroker__RabbitMq__Password=${RABBITMQ_PASSWORD:?RABBITMQ_PASSWORD is required}
+      - Authentication__Audience=${AUTH_AUDIENCE:-account}
+      - Authentication__MetadataAddress=${AUTH_METADATA_ADDRESS:?AUTH_METADATA_ADDRESS is required}
+      - Authentication__RequireHttpsMetadata=true
+      - KeyCloak__HealthUrl=${KEYCLOAK_HEALTH_URL:-http://evently.identity:8080/health/}
+      - RateLimiting__PermitLimit=${RATE_LIMIT_PERMITS:-100}
+      - RateLimiting__WindowInSeconds=${RATE_LIMIT_WINDOW_SECONDS:-60}
+      - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:-http://evently.jaeger:4317}
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+
+  evently.database:
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB:-evently}
+      - POSTGRES_USER=${POSTGRES_USER:-postgres}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
