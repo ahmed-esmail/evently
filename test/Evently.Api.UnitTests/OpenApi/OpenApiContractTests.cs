@@ -52,4 +52,39 @@ public sealed class OpenApiContractTests(OpenApiWebApplicationFactory factory)
         routeKeys.Should().Contain("/tickets/{id}");
         routeKeys.Should().Contain("/attendees/check-in");
     }
+
+    [Fact]
+    public async Task OpenApiV1Document_ShouldMatchCommittedRouteSnapshot()
+    {
+        HttpResponseMessage response = await _client.GetAsync("/openapi/v1.json");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        string json = await response.Content.ReadAsStringAsync();
+        using var document = JsonDocument.Parse(json);
+
+        string[] actualRoutes = document.RootElement
+            .GetProperty("paths")
+            .EnumerateObject()
+            .SelectMany(path => path.Value
+                .EnumerateObject()
+                .Select(method => $"{method.Name.ToUpperInvariant()} {path.Name}"))
+            .OrderBy(r => r, StringComparer.Ordinal)
+            .ToArray();
+
+        string snapshotPath = Path.Combine(AppContext.BaseDirectory, "OpenApi", "openapi-v1.routes.snapshot.json");
+        string snapshotJson = await File.ReadAllTextAsync(snapshotPath);
+        string[] expectedRoutes = JsonSerializer.Deserialize<string[]>(snapshotJson)!;
+
+        actualRoutes.Should().Equal(expectedRoutes);
+    }
+
+    [Fact]
+    public async Task ScalarApiReference_ShouldServeInteractiveDocumentationUi()
+    {
+        HttpResponseMessage response = await _client.GetAsync("/scalar/v1");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        string html = await response.Content.ReadAsStringAsync();
+        html.Should().Contain("scalar");
+    }
 }
