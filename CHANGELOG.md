@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Azure Service Bus** transport profile (`MassTransit.Azure.ServiceBus.Core`) via `MessageBrokerSettings` alongside In-Memory and RabbitMQ, with unit tests in `Evently.Common.UnitTests`.
+- Configurable `Database:ApplyMigrationsOnStartup` flag for controlled startup in contract tests and production clusters.
+- Fast, zero-Docker **OpenAPI v1 Contract & Route Snapshot Tests** and Scalar UI verification in `Evently.Api.UnitTests`.
+- Cloud-native **Kubernetes Kustomize manifests** (`deploy/kubernetes/`: Namespace, ConfigMap, Secret template, hardened Deployment, Service, HPA, PDB, NetworkPolicy).
+- Production **Helm chart** (`deploy/helm/evently/`) with automated `helm lint --strict`, `helm template`, and `kubectl kustomize` CI checks.
+- Architecture Decision Records `0009` (OpenAPI Contract & Snapshot Testing) and `0010` (Cloud-Native Kubernetes & Helm Deployment).
+
 ## [1.0.0] - 2026-12-16
 
 ### Added

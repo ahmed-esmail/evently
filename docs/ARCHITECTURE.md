@@ -105,8 +105,9 @@ Long-running cross-module processes use MassTransit state machines. `CancelEvent
 
 - **Distributed Tracing & Metrics**: OpenTelemetry traces ASP.NET Core requests, outbound HTTP calls, EF Core commands, Npgsql queries, Redis operations, and MassTransit messages, and collects ASP.NET Core, HttpClient, Npgsql, and .NET Runtime metrics — exporting via OTLP (`OTEL_EXPORTER_OTLP_ENDPOINT`).
 - **Structured Logging & Correlation**: `CorrelationIdMiddleware` propagates `X-Correlation-Id` and `X-Trace-Id` across HTTP headers, `Activity.Current`, and Serilog `LogContext`, outputting to Console and **Seq**.
-- **Pluggable Broker Transport**: MassTransit runs In-Memory by default or switches to **RabbitMQ** via `MessageBroker:Transport=RabbitMQ` (`docker compose --profile rabbitmq up`).
-- **API Documentation**: Native `.NET 10` per-version OpenAPI (`/openapi/v1.json`) with **Scalar** (`/scalar/v1`) and **Swagger UI** (`/swagger`) available in Development.
+- **Pluggable Broker Transport**: MassTransit runs In-Memory by default or switches to **RabbitMQ** (`MessageBroker:Transport=RabbitMQ`, `docker compose --profile rabbitmq up`) or **Azure Service Bus** (`MessageBroker:Transport=AzureServiceBus`) via configuration.
+- **API Documentation & Contract Testing**: Native `.NET 10` per-version OpenAPI (`/openapi/v1.json`) with **Scalar** (`/scalar/v1`) and **Swagger UI** (`/swagger`), backed by deterministic OpenAPI v1 route snapshot contract tests in `Evently.Api.UnitTests`.
+- **Cloud-Native Deployment**: Hardened Kubernetes manifests (`deploy/kubernetes/`) and a production Helm chart (`deploy/helm/evently/`) with non-root read-only containers, HPA, PDB, NetworkPolicy, and `/health/live` + `/health/ready` probes validated in CI.
 - **Health Checks & Performance**: Kubernetes-ready `/health/live`, `/health/ready`, and `/health` probes, Brotli/Gzip response compression, and configurable graceful shutdown timeout (`30s`).
 - **Error Handling**: `GlobalExceptionHandler` and `ApiResults` return standardized **RFC 7807 Problem Details** enriched with `correlationId` and `traceId`.
 
