@@ -1,0 +1,41 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: evently-api
+  namespace: evently
+  labels:
+    app.kubernetes.io/name: evently-api
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: evently-api
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 8080
+  egress:
+    # DNS resolution
+    - ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # PostgreSQL, Redis, RabbitMQ, OTLP, HTTPS (Keycloak / Azure Service Bus)
+    - ports:
+        - protocol: TCP
+          port: 5432
+        - protocol: TCP
+          port: 6379
+        - protocol: TCP
+          port: 5672
+        - protocol: TCP
+          port: 5671
+        - protocol: TCP
+          port: 4317
+        - protocol: TCP
+          port: 443
+        - protocol: TCP
+          port: 8080
