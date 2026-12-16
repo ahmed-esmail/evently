@@ -1,0 +1,13 @@
+Evently API has been deployed!
+
+Release:   {{ .Release.Name }}
+Namespace: {{ .Release.Namespace }}
+Chart:     {{ include "evently.chart" . }}
+
+Health probes:
+  Liveness:  /health/live
+  Readiness: /health/ready
+  Detailed:  /health
+
+To forward the API locally:
+  kubectl --namespace {{ .Release.Namespace }} port-forward svc/{{ include "evently.fullname" . }} 5000:{{ .Values.service.port }}

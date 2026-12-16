@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "evently.fullname" . }}-config
+  labels:
+    {{- include "evently.labels" . | nindent 4 }}
+data:
+  ASPNETCORE_ENVIRONMENT: {{ .Values.config.environment | quote }}
+  ASPNETCORE_HTTP_PORTS: {{ .Values.service.targetPort | quote }}
+  Database__ApplyMigrationsOnStartup: {{ .Values.config.applyMigrationsOnStartup | quote }}
+  MessageBroker__Transport: {{ .Values.config.messageBrokerTransport | quote }}
+  RateLimiting__PermitLimit: {{ .Values.config.rateLimitingPermitLimit | quote }}
+  RateLimiting__WindowInSeconds: {{ .Values.config.rateLimitingWindowInSeconds | quote }}
+  RateLimiting__QueueLimit: {{ .Values.config.rateLimitingQueueLimit | quote }}
+  Host__ShutdownTimeoutSeconds: {{ .Values.config.shutdownTimeoutSeconds | quote }}
+  Authentication__Audience: {{ .Values.config.authenticationAudience | quote }}
+  Authentication__RequireHttpsMetadata: {{ .Values.config.authenticationRequireHttpsMetadata | quote }}
+  OTEL_EXPORTER_OTLP_ENDPOINT: {{ .Values.config.otlpEndpoint | quote }}
