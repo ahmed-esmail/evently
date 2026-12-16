@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: evently
+  labels:
+    app.kubernetes.io/name: evently
+    app.kubernetes.io/part-of: evently-platform

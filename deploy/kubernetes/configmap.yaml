@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: evently-api-config
+  namespace: evently
+  labels:
+    app.kubernetes.io/name: evently-api
+data:
+  ASPNETCORE_ENVIRONMENT: "Production"
+  ASPNETCORE_HTTP_PORTS: "8080"
+  Database__ApplyMigrationsOnStartup: "false"
+  MessageBroker__Transport: "RabbitMQ"
+  RateLimiting__PermitLimit: "100"
+  RateLimiting__WindowInSeconds: "60"
+  RateLimiting__QueueLimit: "0"
+  Host__ShutdownTimeoutSeconds: "30"
+  Authentication__Audience: "account"
+  Authentication__RequireHttpsMetadata: "true"
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector.observability.svc.cluster.local:4317"
