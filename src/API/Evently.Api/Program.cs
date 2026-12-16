@@ -81,7 +81,10 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi().WithDocumentPerVersion();
     app.MapScalarApiReference();
 
-    app.ApplyMigrations();
+    if (app.Configuration.GetValue("Database:ApplyMigrationsOnStartup", true))
+    {
+        app.ApplyMigrations();
+    }
 }
 
 app.MapApiHealthChecks();
