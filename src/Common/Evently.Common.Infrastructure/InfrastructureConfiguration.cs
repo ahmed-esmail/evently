@@ -30,7 +30,7 @@ public static class InfrastructureConfiguration
         Action<IRegistrationConfigurator>[] moduleConfigureConsumers,
         string databaseConnectionString,
         string redisConnectionString,
-        RabbitMqSettings? rabbitMqSettings = null)
+        MessageBrokerSettings? messageBrokerSettings = null)
     {
         services.AddAuthenticationInternal();
 
@@ -81,25 +81,39 @@ public static class InfrastructureConfiguration
 
             configure.SetKebabCaseEndpointNameFormatter();
 
-            if (rabbitMqSettings is not null && !string.IsNullOrWhiteSpace(rabbitMqSettings.Host))
-            {
-                configure.UsingRabbitMq((context, cfg) =>
-                {
-                    cfg.Host(new Uri(rabbitMqSettings.Host), host =>
-                    {
-                        host.Username(rabbitMqSettings.Username);
-                        host.Password(rabbitMqSettings.Password);
-                    });
+            MessageBrokerTransport transport = messageBrokerSettings?.ResolveTransport()
+                ?? MessageBrokerTransport.InMemory;
 
-                    cfg.ConfigureEndpoints(context);
-                });
-            }
-            else
+            switch (transport)
             {
-                configure.UsingInMemory((context, cfg) =>
-                {
-                    cfg.ConfigureEndpoints(context);
-                });
+                case MessageBrokerTransport.RabbitMq:
+                    configure.UsingRabbitMq((context, cfg) =>
+                    {
+                        cfg.Host(new Uri(messageBrokerSettings!.RabbitMq.Host), host =>
+                        {
+                            host.Username(messageBrokerSettings.RabbitMq.Username);
+                            host.Password(messageBrokerSettings.RabbitMq.Password);
+                        });
+
+                        cfg.ConfigureEndpoints(context);
+                    });
+                    break;
+
+                case MessageBrokerTransport.AzureServiceBus:
+                    configure.UsingAzureServiceBus((context, cfg) =>
+                    {
+                        cfg.Host(messageBrokerSettings!.AzureServiceBus.ConnectionString);
+
+                        cfg.ConfigureEndpoints(context);
+                    });
+                    break;
+
+                default:
+                    configure.UsingInMemory((context, cfg) =>
+                    {
+                        cfg.ConfigureEndpoints(context);
+                    });
+                    break;
             }
         });
 

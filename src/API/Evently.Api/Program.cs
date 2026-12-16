@@ -42,12 +42,9 @@ builder.Services.AddApplication(moduleApplicationAssemblies);
 string databaseConnectionString = builder.Configuration.GetConnectionStringOrThrow("Database");
 string redisConnectionString = builder.Configuration.GetConnectionStringOrThrow("Cache");
 
-RabbitMqSettings? rabbitMqSettings = string.Equals(
-    builder.Configuration["MessageBroker:Transport"],
-    "RabbitMQ",
-    StringComparison.OrdinalIgnoreCase)
-    ? builder.Configuration.GetSection("MessageBroker:RabbitMq").Get<RabbitMqSettings>()
-    : null;
+MessageBrokerSettings? messageBrokerSettings = builder.Configuration
+    .GetSection(MessageBrokerSettings.SectionName)
+    .Get<MessageBrokerSettings>();
 
 builder.Services.AddInfrastructure(
     DiagnosticsConfig.ServiceName,
@@ -58,7 +55,7 @@ builder.Services.AddInfrastructure(
     ],
     databaseConnectionString,
     redisConnectionString,
-    rabbitMqSettings);
+    messageBrokerSettings);
 
 Uri keyCloakHealthUrl = builder.Configuration.GetKeyCloakHealthUrl();
 
