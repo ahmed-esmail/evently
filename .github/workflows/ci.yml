@@ -91,6 +91,22 @@ jobs:
       - name: Build Docker image
         run: docker build -f src/API/Evently.Api/Dockerfile -t evently-api:ci .
 
+  deploy-validation:
+    name: Validate Helm Chart & Kubernetes Manifests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Lint and Render Helm Chart
+        run: |
+          helm lint --strict deploy/helm/evently
+          helm template evently deploy/helm/evently --set ingress.enabled=true --set existingSecretName=evently-api-secrets > /dev/null
+
+      - name: Validate Kustomize Manifests
+        run: kubectl kustomize deploy/kubernetes > /dev/null
+
   integration-tests:
     name: Integration Tests (Testcontainers)
     runs-on: ubuntu-latest
