@@ -1,0 +1,17 @@
+apiVersion: v2
+name: evently
+description: Production-grade .NET 10 LTS Modular Monolith Helm chart for Evently API
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+home: https://github.com/ahmed-esmail/evently
+sources:
+  - https://github.com/ahmed-esmail/evently
+keywords:
+  - dotnet
+  - modular-monolith
+  - clean-architecture
+  - evently
+maintainers:
+  - name: Ahmed Esmail
+    url: https://github.com/ahmed-esmail

@@ -1,0 +1,92 @@
+replicaCount: 2
+
+image:
+  repository: ghcr.io/ahmed-esmail/evently-api
+  pullPolicy: IfNotPresent
+  tag: ""
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  automount: false
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1654
+  runAsGroup: 1654
+  fsGroup: 1654
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8080
+
+ingress:
+  enabled: false
+  className: nginx
+  annotations: {}
+  hosts:
+    - host: api.evently.local
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 1000m
+    memory: 768Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+terminationGracePeriodSeconds: 35
+
+config:
+  environment: Production
+  applyMigrationsOnStartup: "false"
+  messageBrokerTransport: InMemory
+  rateLimitingPermitLimit: "100"
+  rateLimitingWindowInSeconds: "60"
+  rateLimitingQueueLimit: "0"
+  shutdownTimeoutSeconds: "30"
+  authenticationAudience: account
+  authenticationRequireHttpsMetadata: "true"
+  otlpEndpoint: "http://otel-collector.observability.svc.cluster.local:4317"
+
+# Name of an existing Kubernetes Secret providing ConnectionStrings__Database,
+# ConnectionStrings__Cache, Authentication__MetadataAddress, KeyCloak__HealthUrl,
+# and optional RabbitMQ / Azure Service Bus credentials.
+existingSecretName: ""
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
