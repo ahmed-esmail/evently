@@ -1,0 +1,153 @@
+name: Load Tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "k6 load test profile to execute"
+        type: choice
+        default: smoke
+        options:
+          - smoke
+          - load
+          - stress
+          - spike
+      target_url:
+        description: "Target Evently API base URL (leave blank to run suite validation only)"
+        type: string
+        default: ""
+      run_nbomber:
+        description: "Run live NBomber load test scenarios against target_url"
+        type: boolean
+        default: false
+  schedule:
+    # Weekly Monday 03:00 UTC
+    - cron: "0 3 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-suite:
+    name: Validate Load Test Suite & Baseline Evaluator
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Validate baselines.json and JS/MJS syntax
+        run: |
+          node -e "JSON.parse(require('node:fs').readFileSync('test/load/k6/baselines.json', 'utf8')); console.log('baselines.json valid');"
+          node --check test/load/k6/check-regression.mjs
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Run Evently.LoadTests Unit Tests
+        run: |
+          dotnet restore test/Evently.LoadTests/Evently.LoadTests.csproj
+          dotnet test test/Evently.LoadTests/Evently.LoadTests.csproj --configuration Release --no-restore --filter "Category!=Load" --verbosity normal
+
+  k6-load-test:
+    name: Run k6 Load Profile & Regression Gate
+    runs-on: ubuntu-latest
+    needs: validate-suite
+    if: ${{ (inputs.target_url != '' && inputs.target_url != null) || vars.LOAD_TEST_TARGET_URL != '' }}
+
+    env:
+      TARGET_URL: ${{ inputs.target_url != '' && inputs.target_url || vars.LOAD_TEST_TARGET_URL }}
+      PROFILE: ${{ inputs.profile != '' && inputs.profile || 'smoke' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install k6
+        run: |
+          sudo gpg -k
+          sudo gpg --no-default-keyring --keyring /usr/share/keyrings/k6-archive-keyring.gpg --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys C5AD17C747E3415A3642D57D77C6C491D6AC1D69
+          echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" | sudo tee /etc/apt/sources.list.d/k6.list
+          sudo apt-get update
+          sudo apt-get install -y k6
+
+      - name: Execute k6 profile
+        env:
+          BASE_URL: ${{ env.TARGET_URL }}
+          AUTH_TOKEN: ${{ secrets.LOAD_TEST_AUTH_TOKEN }}
+          KEYCLOAK_TOKEN_URL: ${{ vars.LOAD_TEST_KEYCLOAK_TOKEN_URL }}
+          KEYCLOAK_USERNAME: ${{ secrets.LOAD_TEST_KEYCLOAK_USERNAME }}
+          KEYCLOAK_PASSWORD: ${{ secrets.LOAD_TEST_KEYCLOAK_PASSWORD }}
+          SUMMARY_EXPORT_PATH: test/load/results/k6-summary.json
+        run: |
+          mkdir -p test/load/results
+          k6 run "test/load/k6/${PROFILE}.js"
+
+      - name: Check performance regressions against baselines
+        if: always() && hashFiles('test/load/results/k6-summary.json') != ''
+        run: |
+          node test/load/k6/check-regression.mjs \
+            --summary test/load/results/k6-summary.json \
+            --profile "${PROFILE}" \
+            --markdown test/load/results/regression-report.md
+          cat test/load/results/regression-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload k6 results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-load-test-${{ env.PROFILE }}
+          path: test/load/results/
+          retention-days: 14
+
+  nbomber-load-test:
+    name: Run NBomber Live Load Scenarios (.NET 10)
+    runs-on: ubuntu-latest
+    needs: validate-suite
+    if: ${{ inputs.run_nbomber == true && ((inputs.target_url != '' && inputs.target_url != null) || vars.LOAD_TEST_TARGET_URL != '') }}
+
+    env:
+      TARGET_URL: ${{ inputs.target_url != '' && inputs.target_url || vars.LOAD_TEST_TARGET_URL }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Run live NBomber scenarios
+        env:
+          EVENTLY_RUN_LIVE_LOAD_TESTS: "true"
+          EVENTLY_BASE_URL: ${{ env.TARGET_URL }}
+          EVENTLY_AUTH_TOKEN: ${{ secrets.LOAD_TEST_AUTH_TOKEN }}
+          EVENTLY_NBOMBER_REPORT_FOLDER: test/load/results/nbomber
+        run: |
+          dotnet restore test/Evently.LoadTests/Evently.LoadTests.csproj
+          dotnet test test/Evently.LoadTests/Evently.LoadTests.csproj --configuration Release --no-restore --filter "Category=Load" --verbosity normal
+
+      - name: Upload NBomber reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nbomber-load-test-reports
+          path: test/load/results/nbomber/
+          retention-days: 14
