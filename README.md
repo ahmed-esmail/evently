@@ -25,6 +25,7 @@ Designed for developers, architects, and teams looking for a practical blueprint
 - [Getting Started](#getting-started)
   - [Prerequisites](#prerequisites)
   - [Run with Docker Compose (Recommended)](#run-with-docker-compose-recommended)
+  - [Run with .NET Aspire AppHost](#run-with-net-aspire-apphost)
   - [Run Locally with .NET CLI](#run-locally-with-net-cli)
   - [Deploy to Kubernetes / Helm](#deploy-to-kubernetes--helm)
   - [Local Service Endpoints](#local-service-endpoints)
