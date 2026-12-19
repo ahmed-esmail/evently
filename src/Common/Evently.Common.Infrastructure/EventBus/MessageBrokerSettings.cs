@@ -4,7 +4,8 @@ public enum MessageBrokerTransport
 {
     InMemory = 0,
     RabbitMq = 1,
-    AzureServiceBus = 2
+    AzureServiceBus = 2,
+    Kafka = 3
 }
 
 public sealed class MessageBrokerSettings
@@ -16,6 +17,8 @@ public sealed class MessageBrokerSettings
     public RabbitMqSettings RabbitMq { get; init; } = new();
 
     public AzureServiceBusSettings AzureServiceBus { get; init; } = new();
+
+    public KafkaSettings Kafka { get; init; } = new();
 
     public MessageBrokerTransport ResolveTransport()
     {
@@ -29,6 +32,12 @@ public sealed class MessageBrokerSettings
             !string.IsNullOrWhiteSpace(AzureServiceBus.ConnectionString))
         {
             return MessageBrokerTransport.AzureServiceBus;
+        }
+
+        if (string.Equals(Transport, "Kafka", StringComparison.OrdinalIgnoreCase) &&
+            !string.IsNullOrWhiteSpace(Kafka.BootstrapServers))
+        {
+            return MessageBrokerTransport.Kafka;
         }
 
         return MessageBrokerTransport.InMemory;
