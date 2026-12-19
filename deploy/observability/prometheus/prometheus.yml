@@ -1,0 +1,44 @@
+# Prometheus configuration for Evently observability stack.
+# Scrapes OTel Collector application metrics (:8889), Collector internal metrics (:8888),
+# Tempo (:3200), Loki (:3100), and Prometheus itself (:9090).
+# Also receives span-metrics and service-graphs from Tempo via --web.enable-remote-write-receiver.
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    environment: local
+    stack: evently-observability
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets:
+          - localhost:9090
+
+  - job_name: otel-collector-app-metrics
+    honor_labels: true
+    scrape_interval: 10s
+    static_configs:
+      - targets:
+          - evently.otel-collector:8889
+        labels:
+          collector: evently-otel-collector
+
+  - job_name: otel-collector-internal
+    static_configs:
+      - targets:
+          - evently.otel-collector:8888
+
+  - job_name: tempo
+    static_configs:
+      - targets:
+          - evently.tempo:3200
+
+  - job_name: loki
+    static_configs:
+      - targets:
+          - evently.loki:3100
