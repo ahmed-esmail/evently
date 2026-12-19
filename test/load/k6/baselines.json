@@ -1,0 +1,95 @@
+{
+  "schemaVersion": "1.0.0",
+  "description": "Shared performance regression baselines for Evently k6 and NBomber load test suites.",
+  "profiles": {
+    "smoke": {
+      "description": "Fast health and critical-path verification under minimal concurrency (1-2 VUs).",
+      "p50Ms": 75,
+      "p95Ms": 200,
+      "p99Ms": 350,
+      "maxErrorRate": 0.01,
+      "minRps": 1,
+      "maxRegressionPercent": 15
+    },
+    "load": {
+      "description": "Sustained steady-state production-like traffic (20 VUs).",
+      "p50Ms": 120,
+      "p95Ms": 350,
+      "p99Ms": 600,
+      "maxErrorRate": 0.01,
+      "minRps": 15,
+      "maxRegressionPercent": 15
+    },
+    "stress": {
+      "description": "Progressive high-concurrency ramp (up to 150 VUs) to probe saturation limits.",
+      "p50Ms": 250,
+      "p95Ms": 800,
+      "p99Ms": 1500,
+      "maxErrorRate": 0.05,
+      "minRps": 40,
+      "maxRegressionPercent": 20
+    },
+    "spike": {
+      "description": "Sudden burst from 10 to 120 VUs and recovery validation.",
+      "p50Ms": 300,
+      "p95Ms": 1000,
+      "p99Ms": 2000,
+      "maxErrorRate": 0.05,
+      "minRps": 30,
+      "maxRegressionPercent": 25
+    }
+  },
+  "routes": {
+    "/health/ready": {
+      "method": "GET",
+      "requiresAuth": false,
+      "p50Ms": 40,
+      "p95Ms": 120,
+      "p99Ms": 250,
+      "maxErrorRate": 0.005,
+      "minRps": 5,
+      "maxRegressionPercent": 15
+    },
+    "/events/search": {
+      "method": "GET",
+      "requiresAuth": true,
+      "p50Ms": 90,
+      "p95Ms": 250,
+      "p99Ms": 450,
+      "maxErrorRate": 0.01,
+      "minRps": 10,
+      "maxRegressionPercent": 15
+    },
+    "/categories": {
+      "method": "GET",
+      "requiresAuth": true,
+      "p50Ms": 60,
+      "p95Ms": 180,
+      "p99Ms": 320,
+      "maxErrorRate": 0.01,
+      "minRps": 10,
+      "maxRegressionPercent": 15
+    },
+    "/users/register": {
+      "method": "POST",
+      "requiresAuth": false,
+      "p50Ms": 220,
+      "p95Ms": 550,
+      "p99Ms": 950,
+      "maxErrorRate": 0.02,
+      "minRps": 2,
+      "maxRegressionPercent": 20
+    },
+    "/orders": {
+      "method": "POST",
+      "requiresAuth": true,
+      "idempotent": true,
+      "p50Ms": 180,
+      "p95Ms": 450,
+      "p99Ms": 850,
+      "maxErrorRate": 0.02,
+      "minRps": 5,
+      "maxRegressionPercent": 20
+    }
+  }
+}
