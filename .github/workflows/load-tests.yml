@@ -110,7 +110,7 @@ jobs:
 
       - name: Upload k6 results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: k6-load-test-${{ env.PROFILE }}
           path: test/load/results/
@@ -146,7 +146,7 @@ jobs:
 
       - name: Upload NBomber reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nbomber-load-test-reports
           path: test/load/results/nbomber/
