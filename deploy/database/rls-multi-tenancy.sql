@@ -3,7 +3,7 @@
 -- =============================================================================
 -- This opt-in script adds a `tenant_id` discriminator column and enforces
 -- PostgreSQL Row-Level Security across Evently's module schemas (`users`,
--- `events`, `ticketing`, `attendance`).
+-- `events`, `ticketing`, `attendance`, `audit`).
 --
 -- Prerequisites:
 --   1. Apply EF Core migrations first so all module schemas and tables exist.
@@ -92,6 +92,13 @@ CALL public.enable_evently_tenant_rls('attendance', 'attendees');
 CALL public.enable_evently_tenant_rls('attendance', 'events');
 CALL public.enable_evently_tenant_rls('attendance', 'tickets');
 CALL public.enable_evently_tenant_rls('attendance', 'event_statistics');
+
+-- -----------------------------------------------------------------------------
+-- 5. Audit Module (`audit` schema)
+-- -----------------------------------------------------------------------------
+CALL public.enable_evently_tenant_rls('audit', 'stored_events');
+CALL public.enable_evently_tenant_rls('audit', 'audit_entries');
+CALL public.enable_evently_tenant_rls('audit', 'entity_timelines');
 
 -- Clean up temporary helper procedure.
 DROP PROCEDURE public.enable_evently_tenant_rls(text, text, text);
