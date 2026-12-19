@@ -3,6 +3,8 @@
     "path": "Evently.sln",
     "projects": [
       "src\\API\\Evently.Api\\Evently.Api.csproj",
+      "src\\Aspire\\Evently.AppHost\\Evently.AppHost.csproj",
+      "src\\Aspire\\Evently.ServiceDefaults\\Evently.ServiceDefaults.csproj",
       "src\\Common\\Evently.Common.Application\\Evently.Common.Application.csproj",
       "src\\Common\\Evently.Common.Domain\\Evently.Common.Domain.csproj",
       "src\\Common\\Evently.Common.Infrastructure\\Evently.Common.Infrastructure.csproj",
