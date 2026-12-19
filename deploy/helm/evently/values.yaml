@@ -72,6 +72,8 @@ terminationGracePeriodSeconds: 35
 
 config:
   environment: Production
+  # Keep startup migrations disabled in Kubernetes; run schema migrations via the
+  # migrations pre-install/pre-upgrade Helm hook Job (migrations.enabled=true).
   applyMigrationsOnStartup: "false"
   messageBrokerTransport: InMemory
   rateLimitingPermitLimit: "100"
@@ -86,6 +88,55 @@ config:
 # ConnectionStrings__Cache, Authentication__MetadataAddress, KeyCloak__HealthUrl,
 # and optional RabbitMQ / Azure Service Bus credentials.
 existingSecretName: ""
+
+# Automated EF Core migration bundles executed as a Helm pre-install/pre-upgrade Job.
+# Built via scripts/build-migration-bundles.(sh|ps1) and src/API/Evently.Api/Dockerfile.migrations.
+migrations:
+  enabled: false
+  image:
+    repository: ghcr.io/ahmed-esmail/evently-migrations
+    pullPolicy: IfNotPresent
+    # Defaults to .Values.image.tag or .Chart.AppVersion when left empty.
+    tag: ""
+  hookWeight: "-5"
+  hookDeletePolicy: "before-hook-creation,hook-succeeded"
+  backoffLimit: 3
+  activeDeadlineSeconds: 300
+  ttlSecondsAfterFinished: null
+  # Optional ServiceAccount override for the migration Job (defaults to chart serviceAccountName).
+  # On a brand-new release with serviceAccount.create=true, set to "default" or a pre-created SA
+  # because Helm executes pre-install hooks before creating chart resources.
+  serviceAccountName: ""
+  # Optional dedicated Secret containing ConnectionStrings__Database (e.g., DDL migration role).
+  # Falls back to top-level existingSecretName when left empty.
+  existingSecretName: ""
+  secretKey: "ConnectionStrings__Database"
+  extraEnv: []
+  podAnnotations: {}
+  podLabels: {}
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1654
+    runAsGroup: 1654
+    fsGroup: 1654
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
 
 nodeSelector: {}
 tolerations: []
