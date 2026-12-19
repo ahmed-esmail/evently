@@ -3,6 +3,11 @@ Evently API has been deployed!
 Release:   {{ .Release.Name }}
 Namespace: {{ .Release.Namespace }}
 Chart:     {{ include "evently.chart" . }}
+{{- if .Values.migrations.enabled }}
+Migrations: Enabled (pre-install,pre-upgrade hook Job {{ include "evently.migrations.fullname" . }})
+{{- else }}
+Migrations: Disabled (set migrations.enabled=true to run EF Core bundles via pre-upgrade hook)
+{{- end }}
 
 Health probes:
   Liveness:  /health/live
