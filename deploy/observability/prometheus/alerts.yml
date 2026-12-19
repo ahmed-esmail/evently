@@ -1,0 +1,97 @@
+# Evently SLO and Runtime Alerting Rules
+# Aligned with OpenTelemetry .NET 10 semantic conventions (DiagnosticsConfig.ServiceName = "Evently").
+
+groups:
+  - name: evently.slo.alerts
+    interval: 30s
+    rules:
+      - alert: High5xxErrorRate
+        expr: |
+          (
+            sum(rate(http_server_request_duration_seconds_count{service_name=~"Evently|Evently\\.Api", http_response_status_code=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(http_server_request_duration_seconds_count{service_name=~"Evently|Evently\\.Api"}[5m])), 1e-9)
+          ) > 0.05
+          and
+          sum(rate(http_server_request_duration_seconds_count{service_name=~"Evently|Evently\\.Api"}[5m])) > 0.01
+        for: 5m
+        labels:
+          severity: critical
+          service: Evently
+          slo: availability
+        annotations:
+          summary: "High HTTP 5xx error rate on Evently API"
+          description: >-
+            Evently HTTP 5xx error ratio is {{ $value | humanizePercentage }} over the last 5 minutes
+            (threshold: > 5%). Inspect traces in Tempo and correlated logs in Loki using TraceId.
+
+      - alert: HighP95Latency
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le, http_route) (
+              rate(http_server_request_duration_seconds_bucket{service_name=~"Evently|Evently\\.Api"}[5m])
+            )
+          ) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+          service: Evently
+          slo: latency
+        annotations:
+          summary: "High p95 HTTP latency on route {{ $labels.http_route }}"
+          description: >-
+            Evently p95 request latency for route {{ $labels.http_route }} is {{ $value | humanizeDuration }}
+            over the last 5 minutes (threshold: > 500ms).
+
+      - alert: EventlyApiDown
+        expr: |
+          up{job="otel-collector-app-metrics"} == 0
+          or
+          absent(target_info{service_name=~"Evently|Evently\\.Api"})
+        for: 2m
+        labels:
+          severity: critical
+          service: Evently
+          slo: availability
+        annotations:
+          summary: "Evently API telemetry heartbeat missing"
+          description: >-
+            Prometheus cannot observe Evently OpenTelemetry metrics (either the OTel Collector scrape target
+            is down or Evently.Api has stopped exporting OTLP metrics for more than 2 minutes).
+
+      - alert: HighGcPauseTime
+        expr: |
+          (
+            (sum(rate(process_runtime_dotnet_gc_duration_nanoseconds_total{service_name=~"Evently|Evently\\.Api"}[5m])) / 1e9)
+            or
+            sum(rate(dotnet_gc_pause_time_seconds_total{service_name=~"Evently|Evently\\.Api"}[5m]))
+          ) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+          service: Evently
+          slo: runtime
+        annotations:
+          summary: "High .NET GC pause time in Evently API"
+          description: >-
+            Evently .NET runtime is spending {{ $value | humanizePercentage }} of wall-clock time in GC pauses
+            over the last 5 minutes (threshold: > 10%). Check heap allocations and Gen2/LOH pressure.
+
+      - alert: NpgsqlConnectionPoolSaturation
+        expr: |
+          (
+            sum(db_client_connections_usage{service_name=~"Evently|Evently\\.Api", state="used"})
+            /
+            clamp_min(sum(db_client_connections_max{service_name=~"Evently|Evently\\.Api"}), 1)
+          ) > 0.85
+        for: 5m
+        labels:
+          severity: warning
+          service: Evently
+          slo: database
+        annotations:
+          summary: "Npgsql connection pool saturation above 85%"
+          description: >-
+            Evently PostgreSQL connection pool utilization is {{ $value | humanizePercentage }}
+            over the last 5 minutes. Investigate slow queries or connection leaks.
