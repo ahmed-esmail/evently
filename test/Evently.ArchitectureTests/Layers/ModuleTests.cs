@@ -3,6 +3,8 @@ using Evently.ArchitectureTests.Abstractions;
 using Evently.Common.Application.EventBus;
 using Evently.Modules.Attendance.Domain.Attendees;
 using Evently.Modules.Attendance.Infrastructure;
+using Evently.Modules.Audit.Domain.Streams;
+using Evently.Modules.Audit.Infrastructure;
 using Evently.Modules.Events.Domain.TicketTypes;
 using Evently.Modules.Events.Infrastructure;
 using Evently.Modules.Ticketing.Domain.Orders;
@@ -18,11 +20,12 @@ public class ModuleTests : BaseTest
     [Fact]
     public void UsersModule_ShouldNotHaveDependencyOn_AnyOtherModule()
     {
-        string[] otherModules = [EventsNamespace, TicketingNamespace, AttendanceNamespace];
+        string[] otherModules = [EventsNamespace, TicketingNamespace, AttendanceNamespace, AuditNamespace];
         string[] integrationEventsModules = [
             EventsIntegrationEventsNamespace,
             TicketingIntegrationEventsNamespace,
-            AttendanceIntegrationEventsNamespace];
+            AttendanceIntegrationEventsNamespace,
+            AuditIntegrationEventsNamespace];
 
         List<Assembly> usersAssemblies =
         [
@@ -44,11 +47,12 @@ public class ModuleTests : BaseTest
     [Fact]
     public void EventsModule_ShouldNotHaveDependencyOn_AnyOtherModule()
     {
-        string[] otherModules = [UsersNamespace, TicketingNamespace, AttendanceNamespace];
+        string[] otherModules = [UsersNamespace, TicketingNamespace, AttendanceNamespace, AuditNamespace];
         string[] integrationEventsModules = [
             UsersIntegrationEventsNamespace,
             TicketingIntegrationEventsNamespace,
-            AttendanceIntegrationEventsNamespace];
+            AttendanceIntegrationEventsNamespace,
+            AuditIntegrationEventsNamespace];
 
         List<Assembly> eventsAssemblies =
         [
@@ -70,11 +74,12 @@ public class ModuleTests : BaseTest
     [Fact]
     public void TicketingModule_ShouldNotHaveDependencyOn_AnyOtherModule()
     {
-        string[] otherModules = [UsersNamespace, EventsNamespace, AttendanceNamespace];
+        string[] otherModules = [UsersNamespace, EventsNamespace, AttendanceNamespace, AuditNamespace];
         string[] integrationEventsModules = [
             UsersIntegrationEventsNamespace,
             EventsIntegrationEventsNamespace,
-            AttendanceIntegrationEventsNamespace];
+            AttendanceIntegrationEventsNamespace,
+            AuditIntegrationEventsNamespace];
 
         List<Assembly> ticketingAssemblies =
         [
@@ -96,11 +101,12 @@ public class ModuleTests : BaseTest
     [Fact]
     public void AttendanceModule_ShouldNotHaveDependencyOn_AnyOtherModule()
     {
-        string[] otherModules = [UsersNamespace, EventsNamespace, TicketingNamespace];
+        string[] otherModules = [UsersNamespace, EventsNamespace, TicketingNamespace, AuditNamespace];
         string[] integrationEventsModules = [
             UsersIntegrationEventsNamespace,
             EventsIntegrationEventsNamespace,
-            TicketingIntegrationEventsNamespace];
+            TicketingIntegrationEventsNamespace,
+            AuditIntegrationEventsNamespace];
 
         List<Assembly> attendanceAssemblies =
         [
@@ -111,6 +117,33 @@ public class ModuleTests : BaseTest
         ];
 
         Types.InAssemblies(attendanceAssemblies)
+            .That()
+            .DoNotHaveDependencyOnAny(integrationEventsModules)
+            .Should()
+            .NotHaveDependencyOnAny(otherModules)
+            .GetResult()
+            .ShouldBeSuccessful();
+    }
+
+    [Fact]
+    public void AuditModule_ShouldNotHaveDependencyOn_AnyOtherModule()
+    {
+        string[] otherModules = [UsersNamespace, EventsNamespace, TicketingNamespace, AttendanceNamespace];
+        string[] integrationEventsModules = [
+            UsersIntegrationEventsNamespace,
+            EventsIntegrationEventsNamespace,
+            TicketingIntegrationEventsNamespace,
+            AttendanceIntegrationEventsNamespace];
+
+        List<Assembly> auditAssemblies =
+        [
+            typeof(StoredEvent).Assembly,
+            Modules.Audit.Application.AssemblyReference.Assembly,
+            Modules.Audit.Presentation.AssemblyReference.Assembly,
+            typeof(AuditModule).Assembly
+        ];
+
+        Types.InAssemblies(auditAssemblies)
             .That()
             .DoNotHaveDependencyOnAny(integrationEventsModules)
             .Should()

@@ -10,6 +10,7 @@ using Evently.Common.Infrastructure.Configuration;
 using Evently.Common.Infrastructure.EventBus;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Modules.Attendance.Infrastructure;
+using Evently.Modules.Audit.Infrastructure;
 using Evently.Modules.Events.Infrastructure;
 using Evently.Modules.Ticketing.Infrastructure;
 using Evently.Modules.Users.Infrastructure;
@@ -35,7 +36,8 @@ Assembly[] moduleApplicationAssemblies = [
     Evently.Modules.Users.Application.AssemblyReference.Assembly,
     Evently.Modules.Events.Application.AssemblyReference.Assembly,
     Evently.Modules.Ticketing.Application.AssemblyReference.Assembly,
-    Evently.Modules.Attendance.Application.AssemblyReference.Assembly];
+    Evently.Modules.Attendance.Application.AssemblyReference.Assembly,
+    Evently.Modules.Audit.Application.AssemblyReference.Assembly];
 
 builder.Services.AddApplication(moduleApplicationAssemblies);
 
@@ -51,7 +53,8 @@ builder.Services.AddInfrastructure(
     [
         EventsModule.ConfigureConsumers(redisConnectionString),
         TicketingModule.ConfigureConsumers,
-        AttendanceModule.ConfigureConsumers
+        AttendanceModule.ConfigureConsumers,
+        AuditModule.ConfigureConsumers
     ],
     databaseConnectionString,
     redisConnectionString,
@@ -63,7 +66,7 @@ Uri keyCloakHealthUrl = builder.Configuration.GetKeyCloakHealthUrl();
 
 builder.Services.AddApiHealthChecks(databaseConnectionString, redisConnectionString, keyCloakHealthUrl);
 
-builder.Configuration.AddModuleConfiguration(["users", "events", "ticketing", "attendance"]);
+builder.Configuration.AddModuleConfiguration(["users", "events", "ticketing", "attendance", "audit"]);
 
 builder.Services.AddEventsModule(builder.Configuration);
 
@@ -72,6 +75,8 @@ builder.Services.AddUsersModule(builder.Configuration);
 builder.Services.AddTicketingModule(builder.Configuration);
 
 builder.Services.AddAttendanceModule(builder.Configuration);
+
+builder.Services.AddAuditModule(builder.Configuration);
 
 WebApplication app = builder.Build();
 

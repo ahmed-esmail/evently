@@ -1,6 +1,9 @@
 [
   "DELETE /carts",
   "DELETE /events/{id}/cancel",
+  "GET /audit/entities/{entityType}/{entityId}",
+  "GET /audit/streams/{streamId}",
+  "GET /audit/summary",
   "GET /carts",
   "GET /categories",
   "GET /categories/{id}",
@@ -16,6 +19,8 @@
   "GET /tickets/order/{orderId}",
   "GET /tickets/{id}",
   "GET /users/profile",
+  "POST /audit/events",
+  "POST /audit/projections/rebuild",
   "POST /categories",
   "POST /events",
   "POST /orders",

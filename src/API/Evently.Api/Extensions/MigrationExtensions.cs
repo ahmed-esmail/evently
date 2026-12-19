@@ -1,4 +1,5 @@
 ﻿using Evently.Modules.Attendance.Infrastructure.Database;
+using Evently.Modules.Audit.Infrastructure.Database;
 using Evently.Modules.Events.Infrastructure.Database;
 using Evently.Modules.Ticketing.Infrastructure.Database;
 using Evently.Modules.Users.Infrastructure.Database;
@@ -16,6 +17,7 @@ public static class MigrationExtensions
         ApplyMigration<EventsDbContext>(scope);
         ApplyMigration<TicketingDbContext>(scope);
         ApplyMigration<AttendanceDbContext>(scope);
+        ApplyMigration<AuditDbContext>(scope);
     }
 
     private static void ApplyMigration<TDbContext>(IServiceScope scope)
