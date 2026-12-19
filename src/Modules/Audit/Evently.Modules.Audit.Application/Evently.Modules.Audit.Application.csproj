@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Common\Evently.Common.Application\Evently.Common.Application.csproj" />
+    <ProjectReference Include="..\Evently.Modules.Audit.Domain\Evently.Modules.Audit.Domain.csproj" />
+    <ProjectReference Include="..\Evently.Modules.Audit.IntegrationEvents\Evently.Modules.Audit.IntegrationEvents.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Evently.Modules.Audit.UnitTests" />
+  </ItemGroup>
+
+</Project>
