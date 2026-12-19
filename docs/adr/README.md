@@ -15,3 +15,4 @@ This directory records the key architectural decisions made in **Evently**, incl
 | [0009](0009-openapi-contract-and-snapshot-testing.md) | OpenAPI Contract and Route Snapshot Testing | Accepted |
 | [0010](0010-cloud-native-kubernetes-and-helm-deployment.md) | Cloud-Native Kubernetes Manifests and Helm Chart Deployment | Accepted |
 | [0011](0011-multi-tenancy-rls.md) | Opt-In Multi-Tenancy Isolation via PostgreSQL Row-Level Security | Accepted |
+| [0012](0012-kafka-masstransit-rider.md) | Apache Kafka Event Streaming Transport via MassTransit Rider | Accepted |
