@@ -3,6 +3,8 @@ using Evently.Common.Application.Data;
 using Evently.Common.Application.MultiTenancy;
 using Evently.Common.Infrastructure.MultiTenancy;
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -91,5 +93,30 @@ public sealed class MultiTenancyServiceCollectionExtensionsTests
         fakeConnection.ExecutedCommands.Should().ContainSingle();
         fakeConnection.ExecutedCommands[0].Parameters[TenantSessionConfigurator.TenantParameterName]
             .Should().Be("tenant-di");
+    }
+
+    [Fact]
+    public void AddTenantInterceptors_ShouldAttachRegisteredInterceptorsAndIgnoreWhenNotRegistered()
+    {
+        var emptyServices = new ServiceCollection();
+        using ServiceProvider emptyProvider = emptyServices.BuildServiceProvider();
+        var emptyBuilder = new DbContextOptionsBuilder();
+        emptyBuilder.AddTenantInterceptors(emptyProvider);
+
+        CoreOptionsExtension? emptyCore = emptyBuilder.Options.FindExtension<CoreOptionsExtension>();
+        emptyCore?.Interceptors.Should().BeNullOrEmpty();
+
+        IConfiguration configuration = new ConfigurationBuilder().Build();
+        var services = new ServiceCollection();
+        services.AddMultiTenancy(configuration);
+        using ServiceProvider provider = services.BuildServiceProvider();
+
+        var builder = new DbContextOptionsBuilder();
+        builder.AddTenantInterceptors(provider);
+
+        CoreOptionsExtension? core = builder.Options.FindExtension<CoreOptionsExtension>();
+        core.Should().NotBeNull();
+        core!.Interceptors.Should().Contain(interceptor => interceptor is TenantConnectionInterceptor);
+        core.Interceptors.Should().Contain(interceptor => interceptor is TenantSaveChangesInterceptor);
     }
 }

@@ -1,5 +1,6 @@
 ﻿using Evently.Common.Application.EventBus;
 using Evently.Common.Application.Messaging;
+using Evently.Common.Infrastructure.MultiTenancy;
 using Evently.Common.Infrastructure.Outbox;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Modules.Events.IntegrationEvents;
@@ -64,6 +65,7 @@ public static class TicketingModule
                     npgsqlOptions => npgsqlOptions
                         .MigrationsHistoryTable(HistoryRepository.DefaultTableName, Schemas.Ticketing))
                 .AddInterceptors(sp.GetRequiredService<InsertOutboxMessagesInterceptor>())
+                .AddTenantInterceptors(sp)
                 .UseSnakeCaseNamingConvention());
 
         services.AddScoped<ICustomerRepository, CustomerRepository>();

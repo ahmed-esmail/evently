@@ -1,5 +1,6 @@
 using Evently.Common.Application.Data;
 using Evently.Common.Application.MultiTenancy;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -45,6 +46,31 @@ public static class MultiTenancyServiceCollectionExtensions
         }
 
         return services;
+    }
+
+    public static DbContextOptionsBuilder AddTenantInterceptors(
+        this DbContextOptionsBuilder optionsBuilder,
+        IServiceProvider serviceProvider)
+    {
+        ArgumentNullException.ThrowIfNull(optionsBuilder);
+        ArgumentNullException.ThrowIfNull(serviceProvider);
+
+        TenantConnectionInterceptor? connectionInterceptor =
+            serviceProvider.GetService<TenantConnectionInterceptor>();
+        TenantSaveChangesInterceptor? saveChangesInterceptor =
+            serviceProvider.GetService<TenantSaveChangesInterceptor>();
+
+        if (connectionInterceptor is not null)
+        {
+            optionsBuilder.AddInterceptors(connectionInterceptor);
+        }
+
+        if (saveChangesInterceptor is not null)
+        {
+            optionsBuilder.AddInterceptors(saveChangesInterceptor);
+        }
+
+        return optionsBuilder;
     }
 
     private sealed class TenantDbConnectionFactoryDecoratedMarker;

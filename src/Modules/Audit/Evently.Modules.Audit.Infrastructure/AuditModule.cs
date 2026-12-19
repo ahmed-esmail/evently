@@ -1,5 +1,6 @@
 using Evently.Common.Application.EventBus;
 using Evently.Common.Application.Messaging;
+using Evently.Common.Infrastructure.MultiTenancy;
 using Evently.Common.Infrastructure.Outbox;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Modules.Audit.Application.Abstractions.Data;
@@ -61,7 +62,8 @@ public static class AuditModule
                     npgsqlOptions => npgsqlOptions
                         .MigrationsHistoryTable(HistoryRepository.DefaultTableName, Schemas.Audit))
                 .UseSnakeCaseNamingConvention()
-                .AddInterceptors(sp.GetRequiredService<InsertOutboxMessagesInterceptor>()));
+                .AddInterceptors(sp.GetRequiredService<InsertOutboxMessagesInterceptor>())
+                .AddTenantInterceptors(sp));
 
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<AuditDbContext>());
 
