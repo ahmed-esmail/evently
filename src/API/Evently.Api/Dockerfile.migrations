@@ -1,0 +1,57 @@
+# Multi-stage Dockerfile for building and running self-contained EF Core 10 migration bundles.
+# Build from the repository root:
+#   docker build -f src/API/Evently.Api/Dockerfile.migrations -t evently-migrations:latest .
+#
+# Run against a target PostgreSQL instance:
+#   docker run --rm -e ConnectionStrings__Database="Host=...;Port=5432;Database=evently;Username=...;Password=..." evently-migrations:latest
+
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+ARG BUILD_CONFIGURATION=Release
+ARG TARGET_RUNTIME=linux-x64
+ARG DOTNET_EF_VERSION=10.*
+
+ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 \
+    DOTNET_NOLOGO=1 \
+    PATH="${PATH}:/root/.dotnet/tools"
+
+WORKDIR /src
+
+# Install EF Core 10 CLI tool in its own cacheable layer
+RUN dotnet tool install --global dotnet-ef --version "${DOTNET_EF_VERSION}"
+
+# Copy solution-wide build metadata and source projects
+COPY ["Directory.Build.props", "."]
+COPY ["Directory.Packages.props", "."]
+COPY [".editorconfig", "."]
+COPY ["scripts/build-migration-bundles.sh", "scripts/build-migration-bundles.sh"]
+COPY src/ src/
+
+RUN dotnet restore "src/API/Evently.Api/Evently.Api.csproj" \
+    && sed -i 's/\r$//' scripts/build-migration-bundles.sh \
+    && chmod +x scripts/build-migration-bundles.sh \
+    && ./scripts/build-migration-bundles.sh \
+        --configuration "${BUILD_CONFIGURATION}" \
+        --runtime "${TARGET_RUNTIME}" \
+        --output /out/migrations
+
+# Minimal, non-root runtime stage with glibc (matches linux-x64/linux-arm64), TLS roots, ICU, and /bin/sh
+FROM mcr.microsoft.com/dotnet/runtime-deps:10.0 AS final
+
+LABEL org.opencontainers.image.title="Evently EF Core Migrations" \
+      org.opencontainers.image.description="Self-contained EF Core 10 migration bundles for the Evently Modular Monolith" \
+      org.opencontainers.image.source="https://github.com/ahmed-esmail/evently"
+
+WORKDIR /migrations
+
+COPY --from=build --chown=app:app /out/migrations/ ./
+
+# Support readOnlyRootFilesystem: true by directing .NET single-file extraction and temp I/O to /tmp
+ENV DOTNET_BUNDLE_EXTRACT_BASE_DIR=/tmp/dotnet-bundle \
+    TMPDIR=/tmp \
+    HOME=/tmp \
+    ASPNETCORE_ENVIRONMENT=Production \
+    Database__ApplyMigrationsOnStartup=false
+
+USER app
+
+ENTRYPOINT ["/bin/sh", "/migrations/run-migrations.sh"]
