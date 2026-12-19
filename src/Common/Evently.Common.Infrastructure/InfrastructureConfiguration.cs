@@ -108,6 +108,10 @@ public static class InfrastructureConfiguration
                     });
                     break;
 
+                case MessageBrokerTransport.Kafka:
+                    configure.ConfigureKafkaRider(messageBrokerSettings!.Kafka);
+                    break;
+
                 default:
                     configure.UsingInMemory((context, cfg) =>
                     {
@@ -116,6 +120,11 @@ public static class InfrastructureConfiguration
                     break;
             }
         });
+
+        if (messageBrokerSettings?.ResolveTransport() == MessageBrokerTransport.Kafka)
+        {
+            services.AddKafkaIntegrationEventProducer(messageBrokerSettings.Kafka);
+        }
 
         services
             .AddOpenTelemetry()
