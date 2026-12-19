@@ -46,6 +46,7 @@ jobs:
           dotnet test src/Modules/Events/Evently.Modules.Events.ArchitectureTests/Evently.Modules.Events.ArchitectureTests.csproj --configuration Release --no-build --verbosity normal
           dotnet test src/Modules/Ticketing/Evently.Modules.Ticketing.ArchitectureTests/Evently.Modules.Ticketing.ArchitectureTests.csproj --configuration Release --no-build --verbosity normal
           dotnet test src/Modules/Attendance/Evently.Modules.Attendance.ArchitectureTests/Evently.Modules.Attendance.ArchitectureTests.csproj --configuration Release --no-build --verbosity normal
+          dotnet test src/Modules/Audit/Evently.Modules.Audit.ArchitectureTests/Evently.Modules.Audit.ArchitectureTests.csproj --configuration Release --no-build --verbosity normal
 
       - name: Run Unit Tests with Code Coverage
         run: |
@@ -56,6 +57,8 @@ jobs:
           dotnet test src/Modules/Events/Evently.Modules.Events.UnitTests/Evently.Modules.Events.UnitTests.csproj --configuration Release --no-build --collect:"XPlat Code Coverage" --results-directory ./TestResults --verbosity normal
           dotnet test src/Modules/Ticketing/Evently.Modules.Ticketing.UnitTests/Evently.Modules.Ticketing.UnitTests.csproj --configuration Release --no-build --collect:"XPlat Code Coverage" --results-directory ./TestResults --verbosity normal
           dotnet test src/Modules/Attendance/Evently.Modules.Attendance.UnitTest/Evently.Modules.Attendance.UnitTests.csproj --configuration Release --no-build --collect:"XPlat Code Coverage" --results-directory ./TestResults --verbosity normal
+          dotnet test src/Modules/Audit/Evently.Modules.Audit.UnitTests/Evently.Modules.Audit.UnitTests.csproj --configuration Release --no-build --collect:"XPlat Code Coverage" --results-directory ./TestResults --verbosity normal
+          dotnet test test/Evently.LoadTests/Evently.LoadTests.csproj --configuration Release --no-build --filter "Category!=Load" --collect:"XPlat Code Coverage" --results-directory ./TestResults --verbosity normal
 
       - name: Publish Coverage Summary
         run: |
@@ -91,6 +94,9 @@ jobs:
       - name: Build Docker image
         run: docker build -f src/API/Evently.Api/Dockerfile -t evently-api:ci .
 
+      - name: Build Migrations Docker image
+        run: docker build -f src/API/Evently.Api/Dockerfile.migrations -t evently-migrations:ci .
+
   deploy-validation:
     name: Validate Helm Chart & Kubernetes Manifests
     runs-on: ubuntu-latest
@@ -103,6 +109,10 @@ jobs:
         run: |
           helm lint --strict deploy/helm/evently
           helm template evently deploy/helm/evently --set ingress.enabled=true --set existingSecretName=evently-api-secrets > /dev/null
+          helm template evently deploy/helm/evently --set existingSecretName=evently-api-secrets --set migrations.enabled=true | grep -q '"helm.sh/hook": pre-install,pre-upgrade'
+
+      - name: Validate Migration Bundle Script Syntax
+        run: bash -n scripts/build-migration-bundles.sh
 
       - name: Validate Kustomize Manifests
         run: kubectl kustomize deploy/kubernetes > /dev/null
