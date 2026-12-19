@@ -41,8 +41,8 @@ Designed for developers, architects, and teams looking for a practical blueprint
 
 Many real-world teams struggle with the gap between an unstructured monolith ("big ball of mud") and the premature operational complexity of microservices. Evently serves as an end-to-end, working example of the **Modular Monolith** middle ground:
 
-- **Strict Module Isolation**: Four independent domain modules (`Users`, `Events`, `Ticketing`, `Attendance`) that never reference each other's internals — enforced automatically by `NetArchTest` rules in CI.
-- **Logical Data Isolation**: Each module owns its own PostgreSQL schema (`users`, `events`, `ticketing`, `attendance`) and EF Core `DbContext`.
+- **Strict Module Isolation**: Five independent domain modules (`Users`, `Events`, `Ticketing`, `Attendance`, `Audit`) that never reference each other's internals — enforced automatically by `NetArchTest` rules in CI.
+- **Logical Data Isolation**: Each module owns its own PostgreSQL schema (`users`, `events`, `ticketing`, `attendance`, `audit`) and EF Core `DbContext`, with opt-in **Multi-Tenancy Row-Level Security (RLS)** support.
 - **Reliable Cross-Module Messaging**: Modules communicate asynchronously through strongly typed `IntegrationEvents` backed by **Transactional Outbox**, **Idempotent Inbox**, **Quartz.NET** background processors, and **MassTransit** (including a Redis-persisted Saga state machine for distributed event cancellation).
 - **Production Observability, Resilience & Security**: Built-in **Keycloak** OAuth2/OIDC authentication with permission-based authorization, ASP.NET Core **Rate Limiting**, **Idempotency Keys** (`X-Idempotency-Key`), **API Versioning**, **Security Headers**, **Correlation ID** propagation, **Brotli/Gzip** compression, **OpenTelemetry** tracing & metrics exported via OTLP, **Serilog** structured logging exported to **Seq**, and Kubernetes-ready **Liveness/Readiness Health Checks**.
 
@@ -61,11 +61,13 @@ flowchart TB
         API --> Events["Events Module\n(schema: events)"]
         API --> Ticketing["Ticketing Module\n(schema: ticketing)"]
         API --> Attendance["Attendance Module\n(schema: attendance)"]
+        API --> Audit["Audit Module\n(schema: audit)"]
 
-        Users <-->|"Integration Events\n(MassTransit + Outbox/Inbox)"| Bus["In-Memory Event Bus\n& Redis Saga Store"]
+        Users <-->|"Integration Events\n(MassTransit + Outbox/Inbox)"| Bus["Event Bus\n(In-Memory / RabbitMQ / ASB / Kafka)\n& Redis Saga Store"]
         Events <-->|"Integration Events\n& CancelEventSaga"| Bus
         Ticketing <-->|"Integration Events"| Bus
         Attendance <-->|"Integration Events"| Bus
+        Audit <-->|"Integration Events\n(Append-Only Event Store)"| Bus
     end
 
     Monolith --> PG[("PostgreSQL\n(Schema per Module)")]
@@ -85,6 +87,7 @@ Each module is self-contained and organized into Clean Architecture layers (`Dom
 | **Events** | `events` | Event lifecycle (draft, publish, reschedule, cancel), categories, ticket types, pricing, and search | CRUD events, categories, ticket types, publish/reschedule/cancel, search |
 | **Ticketing** | `ticketing` | Shopping carts, order placement, payments/refunds, ticket issuance, and ticket archiving | Cart operations, create/get orders, get tickets by ID/code/order |
 | **Attendance** | `attendance` | Attendee check-ins and real-time event attendance statistics | Check in attendee, get event statistics |
+| **Audit** | `audit` | Append-only Event Sourcing store, optimistic concurrency (`ExpectedVersion`), cross-module audit trail, and rebuildable read projections | Append audit event, get stream/entity trail/summary, rebuild projections |
 
 ### Event-Driven Communication & Saga Orchestration
 
@@ -116,7 +119,11 @@ sequenceDiagram
 - **Automated Architecture Tests**: Solution-wide and per-module `NetArchTest` suites prevent illegal cross-module dependencies and enforce layer/naming conventions.
 - **Permission-Based Authorization, Rate Limiting & Edge Hardening**: JWT Bearer authentication integrated with Keycloak, enriched via `IClaimsTransformation`, enforced per Minimal API endpoint with `PermissionAuthorizationHandler`, protected by configurable ASP.NET Core **Rate Limiting** (`429`), **OWASP Security Headers**, configurable **CORS**, **Correlation ID** propagation (`X-Correlation-Id` / `X-Trace-Id`), **Brotli/Gzip** response compression, and **API Versioning** (`X-Api-Version` / `?api-version=1`).
 - **Idempotent Write Endpoints**: Reusable `IdempotencyFilter` (`X-Idempotency-Key` GUID header) backed by `ICacheService` replays cached 2xx responses with `X-Idempotent-Replayed: true` (wired to `POST /orders`).
-- **Pluggable Message Broker Transport**: Runs MassTransit In-Memory out of the box for fast local onboarding, or switches to **RabbitMQ** (`MessageBroker:Transport=RabbitMQ` + `docker compose --profile rabbitmq up`) or **Azure Service Bus** (`MessageBroker:Transport=AzureServiceBus`) via configuration with zero module code changes.
+- **Pluggable Message Broker Transport**: Runs MassTransit In-Memory out of the box for fast local onboarding, or switches to **RabbitMQ** (`--profile rabbitmq`), **Azure Service Bus** (`MessageBroker:Transport=AzureServiceBus`), or **Apache Kafka** via MassTransit Rider (`--profile kafka`, `MessageBroker:Transport=Kafka`) via configuration with zero module code changes.
+- **Event Sourcing & Audit Trail Module**: The `Audit` module demonstrates an append-only event store (`audit.stored_events`) with optimistic concurrency, rebuildable read projections (`audit.audit_entries`, `audit.entity_timelines`), and cross-module integration event consumers.
+- **Opt-In Multi-Tenancy Isolation**: Configurable `TenantResolutionMiddleware` (JWT claim, `X-Tenant-Id` header, or subdomain), EF Core interceptors + Dapper connection factory decorator setting `app.current_tenant`, and fail-closed PostgreSQL Row-Level Security scripts (`deploy/database/rls-multi-tenancy.sql`).
+- **.NET Aspire Orchestration & LGTM Observability**: Launch locally with `Evently.AppHost` (Aspire 17 Dashboard) or run the full **Grafana + Prometheus + Loki + Tempo + OpenTelemetry Collector** stack via `docker compose --profile observability up`.
+- **Automated Load Testing & Zero-Downtime Migrations**: Runnable `k6` and `NBomber` load suites with shared regression baselines (`test/load/k6/baselines.json`), plus self-contained EF Core migration bundles (`scripts/build-migration-bundles.*`, `Dockerfile.migrations`) executed as a Helm `pre-install,pre-upgrade` hook Job.
 - **Central Package Management & Strict Static Analysis**: All NuGet versions are centrally managed in `Directory.Packages.props` (with transitive security pinning and permissive OSS-licensed dependencies), alongside `TreatWarningsAsErrors`, `EnforceCodeStyleInBuild`, `.editorconfig`, `SonarAnalyzer.CSharp`, and GitHub **CodeQL** scanning.
 
 ---
@@ -127,11 +134,11 @@ sequenceDiagram
 | :--- | :--- |
 | **Framework & Language** | .NET 10 LTS, C# 14, ASP.NET Core Minimal APIs, Native OpenAPI + Scalar + Swagger UI, API Versioning, Rate Limiting, Brotli/Gzip Compression |
 | **Data Access** | PostgreSQL, Entity Framework Core 10 (writes), Dapper (reads), Redis (distributed cache) |
-| **Messaging & Scheduling** | MassTransit (In-Memory, RabbitMQ, or Azure Service Bus + Redis Saga Repository), Quartz.NET, MediatR |
+| **Messaging & Scheduling** | MassTransit (In-Memory, RabbitMQ, Azure Service Bus, or Apache Kafka Rider + Redis Saga Repository), Quartz.NET, MediatR |
 | **Validation & Mapping** | FluentValidation, Scrutor |
-| **Auth & Security** | Keycloak (OAuth2 / OIDC), ASP.NET Core JWT Bearer, Custom Permission Policies, OWASP Security Headers, CodeQL |
-| **Observability** | OpenTelemetry Tracing & Metrics (ASP.NET Core, EF Core, Npgsql, Redis, Runtime, HttpClient, MassTransit), Jaeger, Serilog, Seq, Kubernetes Liveness/Readiness Health Checks |
-| **Testing & Quality** | xUnit, NetArchTest, Testcontainers (PostgreSQL, Redis, Keycloak), FluentAssertions, Bogus, NSubstitute, Coverlet, SonarAnalyzer.CSharp |
+| **Auth & Security** | Keycloak (OAuth2 / OIDC), ASP.NET Core JWT Bearer, Custom Permission Policies, Opt-In Multi-Tenancy RLS, OWASP Security Headers, CodeQL |
+| **Observability** | .NET Aspire Dashboard, OpenTelemetry Tracing & Metrics, Grafana + Prometheus + Loki + Tempo + OTel Collector (LGTM profile), Jaeger, Serilog, Seq, Kubernetes Health Checks |
+| **Testing & Quality** | xUnit, NetArchTest, Testcontainers (PostgreSQL, Redis, Keycloak), k6, NBomber, FluentAssertions, Bogus, NSubstitute, Coverlet, SonarAnalyzer.CSharp |
 
 ---
 
@@ -142,14 +149,19 @@ Evently/
 ├── .files/                         # Keycloak realm export (evently-realm-export.json)
 ├── .github/                        # CI, CodeQL, Release, Dependabot, Issue & PR templates
 ├── deploy/
-│   ├── helm/evently/               # Production Helm chart (Deployment, HPA, PDB, Ingress, ConfigMap)
-│   └── kubernetes/                 # Hardened Kustomize manifests (Deployment, HPA, PDB, NetworkPolicy)
-├── docs/                           # Architecture guide & 10 ADRs (docs/adr/)
-├── scripts/                        # Module scaffolding scripts (new-module.ps1 / new-module.sh)
+│   ├── database/                   # Opt-in PostgreSQL Row-Level Security (RLS) multi-tenancy script
+│   ├── helm/evently/               # Production Helm chart (Deployment, HPA, PDB, Ingress, Migration Hook Job)
+│   ├── kubernetes/                 # Hardened Kustomize manifests (Deployment, HPA, PDB, NetworkPolicy)
+│   └── observability/              # Grafana, Prometheus, Loki, Tempo & OpenTelemetry Collector configs
+├── docs/                           # Architecture guide & 14 ADRs (docs/adr/)
+├── scripts/                        # Module scaffolding (new-module.*) & EF Core migration bundle builders
 ├── src/
 │   ├── API/
-│   │   └── Evently.Api/            # Composition root, middleware, health checks, module configs
-│   ├── Common/                     # Shared building blocks (no domain logic)
+│   │   └── Evently.Api/            # Composition root, middleware, health checks, Dockerfile & Dockerfile.migrations
+│   ├── Aspire/                     # .NET Aspire 17 orchestration & ServiceDefaults
+│   │   ├── Evently.AppHost/
+│   │   └── Evently.ServiceDefaults/
+│   ├── Common/                     # Shared building blocks (no domain logic; Multi-Tenancy, Kafka Rider, Outbox)
 │   │   ├── Evently.Common.Domain/
 │   │   ├── Evently.Common.Application/
 │   │   ├── Evently.Common.Infrastructure/
@@ -158,17 +170,22 @@ Evently/
 │       ├── Users/                  # Domain, Application, Infrastructure, Presentation, IntegrationEvents + Unit/Arch/Integration Tests
 │       ├── Events/                 # Domain, Application, Infrastructure, Presentation, IntegrationEvents + Unit/Arch/Integration Tests
 │       ├── Ticketing/              # Domain, Application, Infrastructure, Presentation, IntegrationEvents + Unit/Arch/Integration Tests
-│       └── Attendance/             # Domain, Application, Infrastructure, Presentation, IntegrationEvents + Unit/Arch/Integration Tests
+│       ├── Attendance/             # Domain, Application, Infrastructure, Presentation, IntegrationEvents + Unit/Arch/Integration Tests
+│       └── Audit/                  # Event Sourcing & Audit Trail module + Unit & Architecture Tests
 ├── test/
-│   ├── Evently.Api.UnitTests/      # API middleware & error handler unit tests
+│   ├── Evently.Api.UnitTests/      # API middleware, OpenAPI snapshot & error handler unit tests
 │   ├── Evently.ArchitectureTests/  # Cross-module & Common kernel boundary tests
-│   ├── Evently.Common.UnitTests/   # Shared kernel (Result, Entity, Cache, Idempotency, ApiResults) tests
-│   └── Evently.IntegrationTests/   # End-to-end cross-module integration tests
+│   ├── Evently.Common.UnitTests/   # Shared kernel (Result, Entity, Cache, Multi-Tenancy, Kafka, Idempotency) tests
+│   ├── Evently.IntegrationTests/   # End-to-end cross-module integration tests
+│   ├── Evently.LoadTests/          # NBomber .NET 10 load scenarios & baseline evaluator tests
+│   └── load/                       # k6 smoke/load/stress/spike profiles, shared baselines.json & regression CLI
 ├── Directory.Build.props           # Shared SDK, nullable, analyzer, and warnings-as-errors settings
 ├── Directory.Packages.props        # Central Package Management & transitive security pins
-├── docker-compose.yml              # Local stack (API, Postgres, Keycloak, Redis, Seq, Jaeger, optional RabbitMQ)
+├── docker-compose.yml              # Local stack (includes Kafka & LGTM observability profiles)
+├── docker-compose.kafka.yml        # Apache Kafka (KRaft) + Kafka UI compose profile
+├── docker-compose.observability.yml# Grafana + Prometheus + Loki + Tempo + OTel Collector compose profile
 ├── docker-compose.prod.yml         # Production compose override with env-var secret injection
-├── Evently.CI.slnf                 # Cross-platform CLI/CI solution filter (41 projects)
+├── Evently.CI.slnf                 # Cross-platform CLI/CI solution filter (51 projects)
 └── Evently.sln                     # Visual Studio solution file
 ```
 
@@ -207,13 +224,23 @@ git clone https://github.com/ahmed-esmail/evently.git
 cd evently
 docker compose up --build
 
-# Or launch with the optional RabbitMQ broker profile:
+# Or launch with optional broker / LGTM observability profiles:
 docker compose --profile rabbitmq up --build
+docker compose --profile kafka up --build
+docker compose --profile observability up --build
 ```
 
 For production-style deployments using environment-variable secret injection, see `docker-compose.prod.yml` and `.env.example`.
 
-In `Development` mode, `Evently.Api` automatically applies EF Core migrations for all four modules on startup and imports the Keycloak realm from `.files/evently-realm-export.json`.
+In `Development` mode, `Evently.Api` automatically applies EF Core migrations for all five modules on startup and imports the Keycloak realm from `.files/evently-realm-export.json`.
+
+### Run with .NET Aspire AppHost
+
+For a single-command local developer experience with the built-in Aspire telemetry dashboard (PostgreSQL, Redis, Keycloak with realm import, Seq, and `Evently.Api`):
+
+```bash
+dotnet run --project src/Aspire/Evently.AppHost/Evently.AppHost.csproj
+```
 
 ### Run Locally with .NET CLI
 
@@ -238,11 +265,15 @@ dotnet run --project src/API/Evently.Api/Evently.Api.csproj
 Evently ships with both hardened Kustomize manifests (`deploy/kubernetes/`) and a parameterized Helm chart (`deploy/helm/evently/`), both linted and rendered continuously in CI:
 
 ```bash
-# Option 1: Deploy with Helm (recommended)
+# Option 1: Deploy with Helm (recommended, with automated pre-upgrade EF Core migration hook)
 helm upgrade --install evently deploy/helm/evently \
   --namespace evently --create-namespace \
   --set existingSecretName=evently-api-secrets \
-  --set config.messageBrokerTransport=AzureServiceBus
+  --set config.messageBrokerTransport=AzureServiceBus \
+  --set migrations.enabled=true
+
+# Build self-contained EF Core migration bundles locally or in CI:
+./scripts/build-migration-bundles.sh --runtime linux-x64
 
 # Option 2: Render and apply raw Kustomize manifests
 kubectl apply -k deploy/kubernetes
@@ -259,7 +290,11 @@ kubectl apply -k deploy/kubernetes
 | **Keycloak Admin Console** | `http://localhost:18080` | Dev credentials: `admin` / `admin` (realm: `evently`) |
 | **Seq (Logs)** | `http://localhost:8081` | Structured request & background job logs |
 | **Jaeger UI (Traces)** | `http://localhost:16686` | Distributed OpenTelemetry traces across modules |
+| **Grafana (LGTM Observability)** | `http://localhost:3000` | Enabled via `--profile observability` (`admin` / `admin`); pre-provisioned Evently dashboard |
+| **Prometheus (Metrics)** | `http://localhost:9090` | Enabled via `--profile observability`; scrapes OTel Collector + SLO alert rules |
+| **Loki (Logs) & Tempo (Traces)** | `http://localhost:3100` / `:3200` | Enabled via `--profile observability`; correlated in Grafana |
 | **RabbitMQ UI (Optional)** | `http://localhost:15672` | Enabled via `--profile rabbitmq` (`guest` / `guest`) |
+| **Kafka UI (Optional)** | `http://localhost:8085` | Enabled via `--profile kafka` (KRaft broker on `localhost:9092`) |
 | **PostgreSQL** | `localhost:5432` | Database `evently` (`postgres` / `postgres`) |
 | **Redis** | `localhost:6379` | Distributed cache & MassTransit Saga state |
 
@@ -290,6 +325,10 @@ dotnet test test/Evently.ArchitectureTests/Evently.ArchitectureTests.csproj
 
 # Run Integration Tests (requires Docker running)
 dotnet test test/Evently.IntegrationTests/Evently.IntegrationTests.csproj
+
+# Run NBomber Baseline Unit Tests & k6 Load Suite (see test/load/README.md)
+dotnet test test/Evently.LoadTests/Evently.LoadTests.csproj --filter "Category!=Load"
+k6 run test/load/k6/smoke.js
 ```
 
 ---
@@ -306,16 +345,13 @@ Planned improvements and open areas where community contributions are welcome:
 - [x] Add **RabbitMQ** and **Azure Service Bus** transport profiles alongside MassTransit In-Memory, plus a **production Compose override**
 - [x] Add a **module scaffolding CLI** (`scripts/new-module.ps1` / `scripts/new-module.sh`), **Common/API unit tests**, **OpenAPI v1 contract & route snapshot tests**, and **10 Architecture Decision Records** (`docs/adr/`)
 - [x] Add hardened **Kubernetes Kustomize manifests** (`deploy/kubernetes/`) and a **Helm chart** (`deploy/helm/evently/`) with automated CI validation
-
-### Next-Horizon Roadmap (Contributions Welcome)
-
-- [ ] Add **.NET Aspire AppHost** orchestration project for streamlined local development and telemetry dashboard
-- [ ] Add **Apache Kafka** (MassTransit Rider) transport profile for high-throughput event streaming scenarios
-- [ ] Add an **Event Sourcing & Audit Trail** reference module (append-only event store + read projections)
-- [ ] Add a **Multi-Tenancy** isolation example (tenant resolution middleware + PostgreSQL row-level security)
-- [ ] Add an automated **load & stress testing suite** (`k6` / `NBomber`) with performance regression baselines
-- [ ] Add a **Grafana + Prometheus + Loki + Tempo** observability Docker Compose profile alongside Seq and Jaeger
-- [ ] Add automated **EF Core migration bundle** generation and a pre-upgrade migration hook job in the Helm chart
+- [x] Add **.NET Aspire AppHost** orchestration project (`src/Aspire/Evently.AppHost`) and `Evently.ServiceDefaults` for streamlined local development and telemetry dashboard
+- [x] Add **Apache Kafka** (MassTransit Rider) transport profile (`docker-compose.kafka.yml`, ADR 0012) for high-throughput event streaming scenarios
+- [x] Add an **Event Sourcing & Audit Trail** reference module (`src/Modules/Audit/`, schema `audit`, ADR 0014) with append-only event store and rebuildable read projections
+- [x] Add an opt-in **Multi-Tenancy** isolation layer (`TenantResolutionMiddleware` + EF Core/Dapper session propagation + PostgreSQL RLS script `deploy/database/rls-multi-tenancy.sql`, ADR 0011)
+- [x] Add an automated **load & stress testing suite** (`test/load/k6/` + `test/Evently.LoadTests/` NBomber) with shared performance regression baselines and GitHub Actions workflow
+- [x] Add a **Grafana + Prometheus + Loki + Tempo + OpenTelemetry Collector** observability Docker Compose profile (`docker-compose.observability.yml`, `deploy/observability/`) alongside Seq and Jaeger
+- [x] Add automated **EF Core migration bundle** generation (`scripts/build-migration-bundles.*`, `Dockerfile.migrations`) and a `pre-install,pre-upgrade` migration hook Job in the Helm chart
 
 ---
 
