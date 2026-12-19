@@ -14,3 +14,4 @@ This directory records the key architectural decisions made in **Evently**, incl
 | [0008](0008-api-resilience-security-and-versioning.md) | API Resilience, Security Hardening, Idempotency, and Versioning | Accepted |
 | [0009](0009-openapi-contract-and-snapshot-testing.md) | OpenAPI Contract and Route Snapshot Testing | Accepted |
 | [0010](0010-cloud-native-kubernetes-and-helm-deployment.md) | Cloud-Native Kubernetes Manifests and Helm Chart Deployment | Accepted |
+| [0011](0011-multi-tenancy-rls.md) | Opt-In Multi-Tenancy Isolation via PostgreSQL Row-Level Security | Accepted |
