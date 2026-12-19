@@ -57,6 +57,8 @@ builder.Services.AddInfrastructure(
     redisConnectionString,
     messageBrokerSettings);
 
+builder.Services.AddApiMultiTenancy(builder.Configuration);
+
 Uri keyCloakHealthUrl = builder.Configuration.GetKeyCloakHealthUrl();
 
 builder.Services.AddApiHealthChecks(databaseConnectionString, redisConnectionString, keyCloakHealthUrl);
@@ -104,6 +106,8 @@ app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
 
 app.UseAuthentication();
+
+app.UseTenantResolution();
 
 app.UseAuthorization();
 
