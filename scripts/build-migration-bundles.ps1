@@ -82,6 +82,13 @@ $ModuleDefinitions = @(
         Context = 'Evently.Modules.Attendance.Infrastructure.Database.AttendanceDbContext'
         Project = 'src/Modules/Attendance/Evently.Modules.Attendance.Infrastructure/Evently.Modules.Attendance.Infrastructure.csproj'
     }
+    [ordered]@{
+        Name    = 'Audit'
+        Schema  = 'audit'
+        Bundle  = 'efbundle-audit'
+        Context = 'Evently.Modules.Audit.Infrastructure.Database.AuditDbContext'
+        Project = 'src/Modules/Audit/Evently.Modules.Audit.Infrastructure/Evently.Modules.Audit.Infrastructure.csproj'
+    }
 )
 
 function Write-Utf8LfFile {

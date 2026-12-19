@@ -9,6 +9,7 @@ MODULE_DEFINITIONS=(
   "Events|events|efbundle-events|Evently.Modules.Events.Infrastructure.Database.EventsDbContext|src/Modules/Events/Evently.Modules.Events.Infrastructure/Evently.Modules.Events.Infrastructure.csproj"
   "Ticketing|ticketing|efbundle-ticketing|Evently.Modules.Ticketing.Infrastructure.Database.TicketingDbContext|src/Modules/Ticketing/Evently.Modules.Ticketing.Infrastructure/Evently.Modules.Ticketing.Infrastructure.csproj"
   "Attendance|attendance|efbundle-attendance|Evently.Modules.Attendance.Infrastructure.Database.AttendanceDbContext|src/Modules/Attendance/Evently.Modules.Attendance.Infrastructure/Evently.Modules.Attendance.Infrastructure.csproj"
+  "Audit|audit|efbundle-audit|Evently.Modules.Audit.Infrastructure.Database.AuditDbContext|src/Modules/Audit/Evently.Modules.Audit.Infrastructure/Evently.Modules.Audit.Infrastructure.csproj"
 )
 
 RUNTIME="linux-x64"
