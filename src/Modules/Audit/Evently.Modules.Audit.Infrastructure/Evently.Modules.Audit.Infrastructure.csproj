@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Common\Evently.Common.Infrastructure\Evently.Common.Infrastructure.csproj" />
+    <ProjectReference Include="..\Evently.Modules.Audit.Application\Evently.Modules.Audit.Application.csproj" />
+    <ProjectReference Include="..\Evently.Modules.Audit.Presentation\Evently.Modules.Audit.Presentation.csproj" />
+  </ItemGroup>
+
+</Project>
