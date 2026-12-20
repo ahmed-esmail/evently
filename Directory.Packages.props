@@ -70,7 +70,7 @@
     <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery" Version="11.1.0" />
 
     <!-- Static Analysis -->
-    <PackageVersion Include="SonarAnalyzer.CSharp" Version="9.32.0.97167" />
+    <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.38.0.16364" />
 
     <!-- Testing -->
     <PackageVersion Include="Bogus" Version="35.6.5" />
