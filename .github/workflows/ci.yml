@@ -21,17 +21,17 @@ concurrency:
 
 jobs:
   build-and-test:
-    name: Build, Architecture & Unit Tests (.NET 10)
+    name: Build, Architecture & Unit Tests (.NET 11)
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup .NET 10 SDK
+      - name: Setup .NET 11 SDK
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: "11.0.x"
 
       - name: Restore dependencies
         run: dotnet restore Evently.CI.slnf
@@ -127,10 +127,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup .NET 10 SDK
+      - name: Setup .NET 11 SDK
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: "11.0.x"
 
       - name: Restore & Build
         run: |
