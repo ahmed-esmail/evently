@@ -16,7 +16,7 @@
     <PackageVersion Include="Asp.Versioning.Http" Version="10.2.3" />
     <PackageVersion Include="Asp.Versioning.Mvc.ApiExplorer" Version="10.2.1" />
     <PackageVersion Include="Asp.Versioning.OpenApi" Version="10.2.3" />
-    <PackageVersion Include="Scalar.AspNetCore" Version="2.12.46" />
+    <PackageVersion Include="Scalar.AspNetCore" Version="3.6.0" />
     <PackageVersion Include="Swashbuckle.AspNetCore" Version="10.3.1" />
 
     <!-- Data Access (EF Core 10, PostgreSQL, Dapper) -->
