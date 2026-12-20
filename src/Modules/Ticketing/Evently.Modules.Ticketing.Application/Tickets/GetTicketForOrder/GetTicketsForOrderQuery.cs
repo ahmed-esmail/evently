@@ -3,4 +3,5 @@ using Evently.Modules.Ticketing.Application.Tickets.GetTicket;
 
 namespace Evently.Modules.Ticketing.Application.Tickets.GetTicketForOrder;
 
-public sealed record GetTicketsForOrderQuery(Guid OrderId) : IQuery<IReadOnlyCollection<TicketResponse>>;
+public sealed record GetTicketsForOrderQuery(Guid OrderId, Guid? CustomerId = null)
+    : IQuery<IReadOnlyCollection<TicketResponse>>;

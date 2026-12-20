@@ -19,6 +19,9 @@ public sealed class Permission
     public static readonly Permission GetTickets = new("tickets:read");
     public static readonly Permission CheckInTicket = new("tickets:check-in");
     public static readonly Permission GetEventStatistics = new("event-statistics:read");
+    public static readonly Permission ReadAudit = new("audit:read");
+    public static readonly Permission WriteAudit = new("audit:write");
+    public static readonly Permission RebuildAuditProjections = new("audit:rebuild");
 
     public Permission(string code)
     {

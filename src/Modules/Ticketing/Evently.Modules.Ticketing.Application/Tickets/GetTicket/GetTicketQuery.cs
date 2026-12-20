@@ -2,4 +2,4 @@
 
 namespace Evently.Modules.Ticketing.Application.Tickets.GetTicket;
 
-public sealed record GetTicketQuery(Guid TicketId) : IQuery<TicketResponse>;
+public sealed record GetTicketQuery(Guid TicketId, Guid? CustomerId = null) : IQuery<TicketResponse>;

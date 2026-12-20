@@ -26,9 +26,11 @@ internal sealed class GetTicketQueryHandler(IDbConnectionFactory dbConnectionFac
                 created_at_utc AS {nameof(TicketResponse.CreatedAtUtc)}
             FROM ticketing.tickets
             WHERE id = @TicketId
+              AND (@CustomerId IS NULL OR customer_id = @CustomerId)
             """;
 
-        TicketResponse? ticket = await connection.QuerySingleOrDefaultAsync<TicketResponse>(sql, request);
+        TicketResponse? ticket = await connection.QuerySingleOrDefaultAsync<TicketResponse>(
+            new CommandDefinition(sql, request, cancellationToken: cancellationToken));
 
         if (ticket is null)
         {

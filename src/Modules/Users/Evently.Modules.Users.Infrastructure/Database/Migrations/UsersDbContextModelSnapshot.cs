@@ -209,6 +209,18 @@ namespace Evently.Modules.Users.Infrastructure.Database.Migrations
                         new
                         {
                             Code = "event-statistics:read"
+                        },
+                        new
+                        {
+                            Code = "audit:read"
+                        },
+                        new
+                        {
+                            Code = "audit:write"
+                        },
+                        new
+                        {
+                            Code = "audit:rebuild"
                         });
                 });
 
@@ -436,6 +448,21 @@ namespace Evently.Modules.Users.Infrastructure.Database.Migrations
                         new
                         {
                             PermissionCode = "event-statistics:read",
+                            RoleName = "Administrator"
+                        },
+                        new
+                        {
+                            PermissionCode = "audit:read",
+                            RoleName = "Administrator"
+                        },
+                        new
+                        {
+                            PermissionCode = "audit:write",
+                            RoleName = "Administrator"
+                        },
+                        new
+                        {
+                            PermissionCode = "audit:rebuild",
                             RoleName = "Administrator"
                         });
                 });

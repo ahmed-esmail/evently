@@ -32,6 +32,7 @@ internal sealed class GetOrderQueryHandler(IDbConnectionFactory dbConnectionFact
              FROM ticketing.orders o
              JOIN ticketing.order_items oi ON oi.order_id = o.id
              WHERE o.id = @OrderId
+               AND (@CustomerId IS NULL OR o.customer_id = @CustomerId)
              """;
 
         Dictionary<Guid, OrderResponse> ordersDictionary = [];

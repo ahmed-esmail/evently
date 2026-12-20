@@ -31,7 +31,10 @@ internal sealed class PermissionConfiguration : IEntityTypeConfiguration<Permiss
             Permission.CreateOrder,
             Permission.GetTickets,
             Permission.CheckInTicket,
-            Permission.GetEventStatistics);
+            Permission.GetEventStatistics,
+            Permission.ReadAudit,
+            Permission.WriteAudit,
+            Permission.RebuildAuditProjections);
 
         builder
             .HasMany<Role>()
@@ -70,7 +73,10 @@ internal sealed class PermissionConfiguration : IEntityTypeConfiguration<Permiss
                     CreateRolePermission(Role.Administrator, Permission.CreateOrder),
                     CreateRolePermission(Role.Administrator, Permission.GetTickets),
                     CreateRolePermission(Role.Administrator, Permission.CheckInTicket),
-                    CreateRolePermission(Role.Administrator, Permission.GetEventStatistics));
+                    CreateRolePermission(Role.Administrator, Permission.GetEventStatistics),
+                    CreateRolePermission(Role.Administrator, Permission.ReadAudit),
+                    CreateRolePermission(Role.Administrator, Permission.WriteAudit),
+                    CreateRolePermission(Role.Administrator, Permission.RebuildAuditProjections));
             });
     }
 

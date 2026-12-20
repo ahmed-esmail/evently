@@ -28,9 +28,11 @@ internal sealed class GetTicketsForOrderQueryHandler(IDbConnectionFactory dbConn
                 created_at_utc AS {nameof(TicketResponse.CreatedAtUtc)}
             FROM ticketing.tickets
             WHERE order_id = @OrderId
+              AND (@CustomerId IS NULL OR customer_id = @CustomerId)
             """;
 
-        List<TicketResponse> tickets = (await connection.QueryAsync<TicketResponse>(sql, request)).AsList();
+        List<TicketResponse> tickets = (await connection.QueryAsync<TicketResponse>(
+            new CommandDefinition(sql, request, cancellationToken: cancellationToken))).AsList();
 
         return tickets;
     }
