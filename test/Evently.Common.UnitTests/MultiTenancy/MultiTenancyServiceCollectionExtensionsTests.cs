@@ -116,7 +116,7 @@ public sealed class MultiTenancyServiceCollectionExtensionsTests
 
         CoreOptionsExtension? core = builder.Options.FindExtension<CoreOptionsExtension>();
         core.Should().NotBeNull();
-        core!.Interceptors.Should().Contain(interceptor => interceptor is TenantConnectionInterceptor);
+        core.Interceptors.Should().Contain(interceptor => interceptor is TenantConnectionInterceptor);
         core.Interceptors.Should().Contain(interceptor => interceptor is TenantSaveChangesInterceptor);
     }
 }
