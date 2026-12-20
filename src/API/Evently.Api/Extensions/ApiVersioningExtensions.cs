@@ -20,8 +20,9 @@ internal static class ApiVersioningExtensions
             {
                 options.GroupNameFormat = "'v'VVV";
                 options.SubstituteApiVersionInUrl = true;
-            })
-            .AddOpenApi();
+            });
+
+        services.AddOpenApi("v1");
 
         return services;
     }

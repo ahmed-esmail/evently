@@ -88,7 +88,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI();
 
-    app.MapOpenApi().WithDocumentPerVersion();
+    app.MapOpenApi();
     app.MapScalarApiReference();
 
     if (app.Configuration.GetValue("Database:ApplyMigrationsOnStartup", true))
