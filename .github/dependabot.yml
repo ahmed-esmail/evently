@@ -37,13 +37,13 @@ updates:
         versions: [">= 9.0.0"]
       - dependency-name: "FluentAssertions"
         versions: [">= 8.0.0"]
-      # Stay on .NET 10 LTS packages
+      # Stay on .NET 11 packages
       - dependency-name: "Microsoft.*"
-        versions: [">= 11.0.0"]
+        versions: [">= 12.0.0"]
       - dependency-name: "Npgsql.*"
-        versions: [">= 11.0.0"]
+        versions: [">= 12.0.0"]
       - dependency-name: "EFCore.*"
-        versions: [">= 11.0.0"]
+        versions: [">= 12.0.0"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
@@ -63,8 +63,8 @@ updates:
       - "dependencies"
       - "docker"
     ignore:
-      # Stay on .NET 10 LTS container base images
+      # Stay on .NET 11 container base images
       - dependency-name: "mcr.microsoft.com/dotnet/aspnet"
-        versions: [">= 11.0"]
+        versions: [">= 12.0"]
       - dependency-name: "mcr.microsoft.com/dotnet/sdk"
-        versions: [">= 11.0"]
+        versions: [">= 12.0"]
