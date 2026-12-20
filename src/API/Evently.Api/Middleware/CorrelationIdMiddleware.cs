@@ -1,15 +1,16 @@
 using System.Diagnostics;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Primitives;
 using Serilog.Context;
 
 namespace Evently.Api.Middleware;
 
-internal sealed class CorrelationIdMiddleware(RequestDelegate next)
+internal sealed partial class CorrelationIdMiddleware(RequestDelegate next)
 {
     internal const string CorrelationIdHeaderName = "X-Correlation-Id";
     internal const string TraceIdHeaderName = "X-Trace-Id";
 
-    public Task InvokeAsync(HttpContext context)
+    public async Task InvokeAsync(HttpContext context)
     {
         string correlationId = ResolveCorrelationId(context);
 
@@ -31,7 +32,7 @@ internal sealed class CorrelationIdMiddleware(RequestDelegate next)
 
         using (LogContext.PushProperty("CorrelationId", correlationId))
         {
-            return next(context);
+            await next(context);
         }
     }
 
@@ -41,7 +42,7 @@ internal sealed class CorrelationIdMiddleware(RequestDelegate next)
             !StringValues.IsNullOrEmpty(headerValue))
         {
             string candidate = headerValue.ToString().Trim();
-            if (!string.IsNullOrWhiteSpace(candidate) && candidate.Length <= 128)
+            if (!string.IsNullOrWhiteSpace(candidate) && ValidCorrelationIdRegex().IsMatch(candidate))
             {
                 return candidate;
             }
@@ -49,4 +50,7 @@ internal sealed class CorrelationIdMiddleware(RequestDelegate next)
 
         return Guid.NewGuid().ToString("D");
     }
+
+    [GeneratedRegex("^[a-zA-Z0-9._:-]{1,128}$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex ValidCorrelationIdRegex();
 }

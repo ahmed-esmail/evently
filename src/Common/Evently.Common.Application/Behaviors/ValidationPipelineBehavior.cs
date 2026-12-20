@@ -1,5 +1,4 @@
 ﻿using System.Reflection;
-using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using FluentValidation;
 using FluentValidation.Results;
@@ -10,14 +9,14 @@ namespace Evently.Common.Application.Behaviors;
 internal sealed class ValidationPipelineBehavior<TRequest, TResponse>(
     IEnumerable<IValidator<TRequest>> validators)
     : IPipelineBehavior<TRequest, TResponse>
-    where TRequest : IBaseCommand
+    where TRequest : class
 {
     public async Task<TResponse> Handle(
         TRequest request,
         RequestHandlerDelegate<TResponse> next,
         CancellationToken cancellationToken)
     {
-        ValidationFailure[] validationFailures = await ValidateAsync(request);
+        ValidationFailure[] validationFailures = await ValidateAsync(request, cancellationToken);
 
         if (validationFailures.Length == 0)
         {
@@ -35,7 +34,7 @@ internal sealed class ValidationPipelineBehavior<TRequest, TResponse>(
 
             if (failureMethod is not null)
             {
-                return (TResponse)failureMethod.Invoke(null, [CreateValidationError(validationFailures)]);
+                return (TResponse)failureMethod.Invoke(null, [CreateValidationError(validationFailures)])!;
             }
         }
         else if (typeof(TResponse) == typeof(Result))
@@ -46,7 +45,7 @@ internal sealed class ValidationPipelineBehavior<TRequest, TResponse>(
         throw new ValidationException(validationFailures);
     }
 
-    private async Task<ValidationFailure[]> ValidateAsync(TRequest request)
+    private async Task<ValidationFailure[]> ValidateAsync(TRequest request, CancellationToken cancellationToken)
     {
         if (!validators.Any())
         {
@@ -56,7 +55,7 @@ internal sealed class ValidationPipelineBehavior<TRequest, TResponse>(
         var context = new ValidationContext<TRequest>(request);
 
         ValidationResult[] validationResults = await Task.WhenAll(
-            validators.Select(validator => validator.ValidateAsync(context)));
+            validators.Select(validator => validator.ValidateAsync(context, cancellationToken)));
 
         ValidationFailure[] validationFailures = validationResults
             .Where(validationResult => !validationResult.IsValid)

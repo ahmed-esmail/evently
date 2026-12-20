@@ -22,7 +22,12 @@ internal static class CorsExtensions
                         .WithOrigins(allowedOrigins)
                         .AllowAnyHeader()
                         .AllowAnyMethod()
-                        .AllowCredentials();
+                        .AllowCredentials()
+                        .WithExposedHeaders(
+                            "X-Correlation-Id",
+                            "X-Trace-Id",
+                            "X-Idempotent-Replayed",
+                            "Retry-After");
                 }
             });
         });

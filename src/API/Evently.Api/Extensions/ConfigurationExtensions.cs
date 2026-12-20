@@ -2,12 +2,15 @@
 
 internal static class ConfigurationExtensions
 {
-    internal static void AddModuleConfiguration(this IConfigurationBuilder configurationBuilder, string[] modules)
+    internal static void AddModuleConfiguration(
+        this IConfigurationBuilder configurationBuilder,
+        string[] modules,
+        string environmentName = "Development")
     {
         foreach (string module in modules)
         {
             configurationBuilder.AddJsonFile($"modules.{module}.json", false, true);
-            configurationBuilder.AddJsonFile($"modules.{module}.Development.json", true, true);
+            configurationBuilder.AddJsonFile($"modules.{module}.{environmentName}.json", true, true);
         }
     }
 }

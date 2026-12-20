@@ -1,4 +1,8 @@
+using System.Collections.Concurrent;
+using System.Security.Claims;
+using System.Security.Cryptography;
 using Evently.Common.Application.Caching;
+using Evently.Common.Application.MultiTenancy;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,6 +18,8 @@ public sealed class IdempotencyFilter(
     public const string IdempotencyKeyHeaderName = "X-Idempotency-Key";
     public const string IdempotentReplayedHeaderName = "X-Idempotent-Replayed";
     public const int DefaultCacheDurationInMinutes = 60;
+
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> InFlightLocks = new(StringComparer.Ordinal);
 
     public async ValueTask<object?> InvokeAsync(
         EndpointFilterInvocationContext context,
@@ -46,39 +52,125 @@ public sealed class IdempotencyFilter(
         }
 
         ICacheService cacheService = httpContext.RequestServices.GetRequiredService<ICacheService>();
-        string cacheKey = $"idempotency:{httpContext.Request.Method}:{httpContext.Request.Path}:{idempotencyKey:N}";
+        string cacheKey = BuildCacheKey(httpContext, idempotencyKey);
+        string requestHash = await ComputeRequestBodyHashAsync(httpContext.Request, httpContext.RequestAborted);
 
-        IdempotentResponse? cachedResponse = await cacheService.GetAsync<IdempotentResponse>(
+        IdempotentResponse? existingResponse = await cacheService.GetAsync<IdempotentResponse>(
             cacheKey,
             httpContext.RequestAborted);
 
-        if (cachedResponse is not null)
+        if (existingResponse is not null)
         {
-            httpContext.Response.Headers.TryAdd(IdempotentReplayedHeaderName, "true");
-
-            return cachedResponse.Value is null
-                ? Microsoft.AspNetCore.Http.Results.StatusCode(cachedResponse.StatusCode)
-                : Microsoft.AspNetCore.Http.Results.Json(cachedResponse.Value, statusCode: cachedResponse.StatusCode);
+            return BuildReplayResult(httpContext, existingResponse, requestHash);
         }
 
-        object? result = await next(context);
-
-        if (result is IStatusCodeHttpResult { StatusCode: >= 200 and < 300 } statusCodeResult)
+        SemaphoreSlim keyLock = InFlightLocks.GetOrAdd(cacheKey, static _ => new SemaphoreSlim(1, 1));
+        await keyLock.WaitAsync(httpContext.RequestAborted);
+        try
         {
-            int statusCode = statusCodeResult.StatusCode.Value;
-            object? value = result is IValueHttpResult valueResult ? valueResult.Value : null;
-
-            await cacheService.SetAsync(
+            IdempotentResponse? cachedResponse = await cacheService.GetAsync<IdempotentResponse>(
                 cacheKey,
-                new IdempotentResponse(statusCode, value),
-                TimeSpan.FromMinutes(cacheDurationInMinutes),
                 httpContext.RequestAborted);
-        }
 
-        return result;
+            if (cachedResponse is not null)
+            {
+                return BuildReplayResult(httpContext, cachedResponse, requestHash);
+            }
+
+            object? result = await next(context);
+
+            if (result is IStatusCodeHttpResult { StatusCode: >= 200 and < 300 } statusCodeResult)
+            {
+                int statusCode = statusCodeResult.StatusCode.Value;
+                object? value = result is IValueHttpResult valueResult ? valueResult.Value : null;
+                string? location = httpContext.Response.Headers.Location.FirstOrDefault();
+
+                await cacheService.SetAsync(
+                    cacheKey,
+                    new IdempotentResponse(statusCode, value, requestHash, location),
+                    TimeSpan.FromMinutes(cacheDurationInMinutes),
+                    CancellationToken.None);
+            }
+
+            return result;
+        }
+        finally
+        {
+            keyLock.Release();
+            if (keyLock.CurrentCount == 1)
+            {
+                InFlightLocks.TryRemove(new KeyValuePair<string, SemaphoreSlim>(cacheKey, keyLock));
+            }
+        }
     }
 
-    public sealed record IdempotentResponse(int StatusCode, object? Value);
+    private static string BuildCacheKey(HttpContext httpContext, Guid idempotencyKey)
+    {
+        ITenantContext? tenantContext = httpContext.RequestServices.GetService<ITenantContext>();
+        string tenantSegment = tenantContext?.HasTenant == true ? tenantContext.TenantId! : "global";
+
+        string userSegment = httpContext.User.FindFirst("sub")?.Value
+            ?? httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+            ?? "anonymous";
+
+        return $"idempotency:{tenantSegment}:{userSegment}:{httpContext.Request.Method}:{httpContext.Request.Path}:{idempotencyKey:N}";
+    }
+
+    private static async Task<string> ComputeRequestBodyHashAsync(
+        HttpRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (request.Body is null || !request.Body.CanRead)
+        {
+            return string.Empty;
+        }
+
+        if (!request.Body.CanSeek)
+        {
+            request.EnableBuffering();
+        }
+
+        long originalPosition = request.Body.Position;
+        request.Body.Position = 0;
+
+        byte[] hashBytes = await SHA256.HashDataAsync(request.Body, cancellationToken);
+
+        request.Body.Position = originalPosition;
+
+        return Convert.ToHexString(hashBytes);
+    }
+
+    private static IResult BuildReplayResult(
+        HttpContext httpContext,
+        IdempotentResponse cachedResponse,
+        string requestHash)
+    {
+        if (!string.IsNullOrEmpty(cachedResponse.RequestHash) &&
+            !string.Equals(cachedResponse.RequestHash, requestHash, StringComparison.Ordinal))
+        {
+            return Microsoft.AspNetCore.Http.Results.Problem(
+                title: "Idempotency.PayloadMismatch",
+                detail: $"The '{IdempotencyKeyHeaderName}' header was already used with a different request payload.",
+                statusCode: StatusCodes.Status409Conflict);
+        }
+
+        httpContext.Response.Headers.TryAdd(IdempotentReplayedHeaderName, "true");
+
+        if (!string.IsNullOrWhiteSpace(cachedResponse.Location))
+        {
+            httpContext.Response.Headers.Location = cachedResponse.Location;
+        }
+
+        return cachedResponse.Value is null
+            ? Microsoft.AspNetCore.Http.Results.StatusCode(cachedResponse.StatusCode)
+            : Microsoft.AspNetCore.Http.Results.Json(cachedResponse.Value, statusCode: cachedResponse.StatusCode);
+    }
+
+    public sealed record IdempotentResponse(
+        int StatusCode,
+        object? Value,
+        string? RequestHash = null,
+        string? Location = null);
 }
 
 public static class IdempotencyEndpointExtensions

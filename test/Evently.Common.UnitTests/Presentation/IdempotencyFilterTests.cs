@@ -115,4 +115,71 @@ public sealed class IdempotencyFilterTests
         secondContext.Response.Headers[IdempotencyFilter.IdempotentReplayedHeaderName].ToString().Should().Be("true");
         replayed.Should().NotBeNull();
     }
+
+    [Fact]
+    public async Task InvokeAsync_ShouldReturnConflict_WhenSameKeyReusedWithDifferentPayload()
+    {
+        var filter = new IdempotencyFilter();
+        string key = Guid.NewGuid().ToString();
+        (DefaultHttpContext firstContext, ICacheService sharedCache) = CreateContext(key);
+        firstContext.Request.Body = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("{\"amount\":10}"));
+
+        await filter.InvokeAsync(
+            new DefaultEndpointFilterInvocationContext(firstContext),
+            _ => ValueTask.FromResult<object?>(Results.Ok("ok")));
+
+        var secondServices = new ServiceCollection();
+        secondServices.AddSingleton(sharedCache);
+        var secondContext = new DefaultHttpContext { RequestServices = secondServices.BuildServiceProvider() };
+        secondContext.Request.Method = HttpMethods.Post;
+        secondContext.Request.Path = "/orders";
+        secondContext.Request.Headers[IdempotencyFilter.IdempotencyKeyHeaderName] = key;
+        secondContext.Request.Body = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("{\"amount\":999}"));
+
+        object? result = await filter.InvokeAsync(
+            new DefaultEndpointFilterInvocationContext(secondContext),
+            _ => ValueTask.FromResult<object?>(Results.Ok("should-not-run")));
+
+        ProblemHttpResult problem = result.Should().BeOfType<ProblemHttpResult>().Subject;
+        problem.StatusCode.Should().Be(StatusCodes.Status409Conflict);
+    }
+
+    [Fact]
+    public async Task InvokeAsync_ShouldExecuteHandlerOnce_WhenConcurrentDuplicateRequestsArrive()
+    {
+        var filter = new IdempotencyFilter();
+        string key = Guid.NewGuid().ToString();
+        (DefaultHttpContext firstContext, ICacheService sharedCache) = CreateContext(key);
+
+        var secondServices = new ServiceCollection();
+        secondServices.AddSingleton(sharedCache);
+        var secondContext = new DefaultHttpContext { RequestServices = secondServices.BuildServiceProvider() };
+        secondContext.Request.Method = HttpMethods.Post;
+        secondContext.Request.Path = "/orders";
+        secondContext.Request.Headers[IdempotencyFilter.IdempotencyKeyHeaderName] = key;
+
+        int handlerExecutions = 0;
+
+        Task<object?> firstCall = Task.Run(async () => await filter.InvokeAsync(
+            new DefaultEndpointFilterInvocationContext(firstContext),
+            async _ =>
+            {
+                Interlocked.Increment(ref handlerExecutions);
+                await Task.Delay(50);
+                return Results.Ok(new { OrderId = 1 });
+            }));
+
+        Task<object?> secondCall = Task.Run(async () => await filter.InvokeAsync(
+            new DefaultEndpointFilterInvocationContext(secondContext),
+            async _ =>
+            {
+                Interlocked.Increment(ref handlerExecutions);
+                await Task.Delay(50);
+                return Results.Ok(new { OrderId = 2 });
+            }));
+
+        await Task.WhenAll(firstCall, secondCall);
+
+        handlerExecutions.Should().Be(1);
+    }
 }

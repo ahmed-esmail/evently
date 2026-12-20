@@ -43,9 +43,16 @@ internal sealed class RequestLoggingPipelineBehavior<TRequest, TResponse>(
             {
                 using (LogContext.PushProperty("Error", result.Error, true))
                 {
-                    if (logger.IsEnabled(LogLevel.Error))
+                    if (result.Error.Type == ErrorType.Failure)
                     {
-                        logger.LogError("Completed request {RequestName} with error", requestName);
+                        if (logger.IsEnabled(LogLevel.Error))
+                        {
+                            logger.LogError("Completed request {RequestName} with error", requestName);
+                        }
+                    }
+                    else if (logger.IsEnabled(LogLevel.Warning))
+                    {
+                        logger.LogWarning("Completed request {RequestName} with domain error {ErrorCode}", requestName, result.Error.Code);
                     }
                 }
             }
@@ -54,5 +61,14 @@ internal sealed class RequestLoggingPipelineBehavior<TRequest, TResponse>(
         }
     }
 
-    private static string GetModuleName(string requestName) => requestName.Split('.')[2];
+    private static string GetModuleName(string? requestName)
+    {
+        if (string.IsNullOrWhiteSpace(requestName))
+        {
+            return "Unknown";
+        }
+
+        string[] segments = requestName.Split('.');
+        return segments.Length > 2 ? segments[2] : segments[0];
+    }
 }

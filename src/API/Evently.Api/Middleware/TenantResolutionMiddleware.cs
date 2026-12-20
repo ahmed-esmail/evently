@@ -181,9 +181,10 @@ internal sealed partial class TenantResolutionMiddleware(
         var problemDetails = new ProblemDetails
         {
             Status = StatusCodes.Status400BadRequest,
-            Type = "https://tools.ietf.org/html/rfc7231#section-6.5.1",
+            Type = "https://datatracker.ietf.org/doc/html/rfc9110#section-15.5.1",
             Title = error.Code,
-            Detail = error.Description
+            Detail = error.Description,
+            Instance = context.Request.Path
         };
 
         problemDetails.Extensions["correlationId"] = context.TraceIdentifier;
@@ -195,7 +196,11 @@ internal sealed partial class TenantResolutionMiddleware(
         }
 
         context.Response.StatusCode = StatusCodes.Status400BadRequest;
-        await context.Response.WriteAsJsonAsync(problemDetails, context.RequestAborted);
+        await context.Response.WriteAsJsonAsync(
+            problemDetails,
+            options: null,
+            contentType: "application/problem+json",
+            cancellationToken: context.RequestAborted);
     }
 
     [GeneratedRegex("^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]

@@ -28,12 +28,14 @@ public sealed class GlobalExceptionHandlerTests
 
         handled.Should().BeTrue();
         context.Response.StatusCode.Should().Be(StatusCodes.Status500InternalServerError);
+        context.Response.ContentType.Should().StartWith("application/problem+json");
 
         responseStream.Position = 0;
         ProblemDetails? problem = await JsonSerializer.DeserializeAsync<ProblemDetails>(responseStream);
 
         problem.Should().NotBeNull();
         problem.Status.Should().Be(StatusCodes.Status500InternalServerError);
+        problem.Type.Should().Be("https://datatracker.ietf.org/doc/html/rfc9110#section-15.6.1");
         problem.Title.Should().Be("Server failure");
         problem.Extensions.Should().ContainKey("correlationId");
         problem.Extensions["correlationId"]?.ToString().Should().Be("corr-9876");

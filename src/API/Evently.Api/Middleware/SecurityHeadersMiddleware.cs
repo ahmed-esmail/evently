@@ -14,9 +14,24 @@ internal sealed class SecurityHeadersMiddleware(RequestDelegate next)
             headers.TryAdd("Permissions-Policy", "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()");
             headers.TryAdd("X-XSS-Protection", "0");
 
+            if (!IsDocumentationPath(context.Request.Path))
+            {
+                headers.TryAdd("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
+            }
+
+            if (context.Request.IsHttps)
+            {
+                headers.TryAdd("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+            }
+
             return Task.CompletedTask;
         });
 
         return next(context);
     }
+
+    private static bool IsDocumentationPath(PathString path) =>
+        path.StartsWithSegments("/swagger", StringComparison.OrdinalIgnoreCase) ||
+        path.StartsWithSegments("/scalar", StringComparison.OrdinalIgnoreCase) ||
+        path.StartsWithSegments("/openapi", StringComparison.OrdinalIgnoreCase);
 }

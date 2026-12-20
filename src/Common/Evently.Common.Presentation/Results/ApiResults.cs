@@ -42,11 +42,11 @@ public static class ApiResults
         static string GetType(ErrorType errorType) =>
             errorType switch
             {
-                ErrorType.Validation => "https://tools.ietf.org/html/rfc7231#section-6.5.1",
-                ErrorType.Problem => "https://tools.ietf.org/html/rfc7231#section-6.5.1",
-                ErrorType.NotFound => "https://tools.ietf.org/html/rfc7231#section-6.5.4",
-                ErrorType.Conflict => "https://tools.ietf.org/html/rfc7231#section-6.5.8",
-                _ => "https://tools.ietf.org/html/rfc7231#section-6.6.1"
+                ErrorType.Validation => "https://datatracker.ietf.org/doc/html/rfc9110#section-15.5.1",
+                ErrorType.Problem => "https://datatracker.ietf.org/doc/html/rfc9110#section-15.5.1",
+                ErrorType.NotFound => "https://datatracker.ietf.org/doc/html/rfc9110#section-15.5.5",
+                ErrorType.Conflict => "https://datatracker.ietf.org/doc/html/rfc9110#section-15.5.10",
+                _ => "https://datatracker.ietf.org/doc/html/rfc9110#section-15.6.1"
             };
 
         static int GetStatusCode(ErrorType errorType) =>

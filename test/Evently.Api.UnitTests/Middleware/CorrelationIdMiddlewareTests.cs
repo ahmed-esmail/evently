@@ -58,4 +58,20 @@ public sealed class CorrelationIdMiddlewareTests
 
         Guid.TryParse(context.TraceIdentifier, out _).Should().BeTrue();
     }
+
+    [Fact]
+    public async Task InvokeAsync_ShouldRejectControlCharactersInIncomingCorrelationId()
+    {
+        var responseFeature = new TestHttpResponseFeature();
+        var context = new DefaultHttpContext();
+        context.Features.Set<IHttpResponseFeature>(responseFeature);
+        context.Request.Headers[CorrelationIdMiddleware.CorrelationIdHeaderName] = "bad\r\nforged-log-line";
+
+        var middleware = new CorrelationIdMiddleware(_ => Task.CompletedTask);
+
+        await middleware.InvokeAsync(context);
+        await responseFeature.FireOnStartingAsync();
+
+        Guid.TryParse(context.TraceIdentifier, out _).Should().BeTrue();
+    }
 }

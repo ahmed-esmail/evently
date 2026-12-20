@@ -1,5 +1,6 @@
 using HealthChecks.UI.Client;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using StackExchange.Redis;
 
 namespace Evently.Api.Extensions;
 
@@ -13,10 +14,20 @@ internal static class HealthCheckExtensions
         string redisConnectionString,
         Uri keyCloakHealthUrl)
     {
-        services.AddHealthChecks()
+        IHealthChecksBuilder healthChecks = services.AddHealthChecks()
             .AddNpgSql(databaseConnectionString, tags: [ReadyTag])
-            .AddRedis(redisConnectionString, tags: [ReadyTag])
             .AddKeyCloak(keyCloakHealthUrl, tags: [ReadyTag]);
+
+        if (services.Any(descriptor => descriptor.ServiceType == typeof(IConnectionMultiplexer)))
+        {
+            healthChecks.AddRedis(
+                sp => sp.GetRequiredService<IConnectionMultiplexer>(),
+                tags: [ReadyTag]);
+        }
+        else
+        {
+            healthChecks.AddRedis(redisConnectionString, tags: [ReadyTag]);
+        }
 
         return services;
     }
