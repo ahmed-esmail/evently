@@ -1,6 +1,6 @@
 # Evently Load & Stress Testing Suite
 
-Evently includes an automated load and stress testing suite combining **k6** (HTTP traffic profiles + regression CLI) and **NBomber** (.NET 10 in-process scenario runner + xUnit baseline evaluator), both backed by a single shared performance baseline contract in [`test/load/k6/baselines.json`](./k6/baselines.json).
+Evently includes an automated load and stress testing suite combining **k6** (HTTP traffic profiles + regression CLI) and **NBomber** (.NET 11 in-process scenario runner + xUnit baseline evaluator), both backed by a single shared performance baseline contract in [`test/load/k6/baselines.json`](./k6/baselines.json).
 
 ## Layout
 
@@ -14,7 +14,7 @@ Evently includes an automated load and stress testing suite combining **k6** (HT
 | `test/load/k6/stress.js` | Progressive ramp up to 150 VUs (~5.5m) to uncover saturation points and resource limits. |
 | `test/load/k6/spike.js` | Sudden 10 -> 120 -> 10 VU traffic burst (~2.5m) to verify surge absorption and recovery. |
 | `test/load/k6/check-regression.mjs` | Zero-dependency Node.js (`>=18`) CLI comparing k6 JSON summaries against `baselines.json` and failing with a diff table on regressions. |
-| `test/Evently.LoadTests/` | .NET 10 NBomber + xUnit project containing `PerformanceBaselineEvaluator`, fast unit tests, and `[Trait("Category", "Load")]` live NBomber scenarios. |
+| `test/Evently.LoadTests/` | .NET 11 NBomber + xUnit project containing `PerformanceBaselineEvaluator`, fast unit tests, and `[Trait("Category", "Load")]` live NBomber scenarios. |
 | `.github/workflows/load-tests.yml` | Scheduled (weekly) and manual (`workflow_dispatch`) CI workflow validating the suite and optionally executing k6 + NBomber against a target environment. |
 
 ## Prerequisites
@@ -22,7 +22,7 @@ Evently includes an automated load and stress testing suite combining **k6** (HT
 - **Running Evently stack**: `docker compose up -d` (PostgreSQL, Redis, Keycloak, Seq, and `Evently.Api` on `http://localhost:5000`).
 - **k6**: [Install k6](https://grafana.com/docs/k6/latest/set-up/install-k6/).
 - **Node.js >= 18**: Required only for `check-regression.mjs`.
-- **.NET 10 SDK**: Required for `test/Evently.LoadTests`.
+- **.NET 11 SDK**: Required for `test/Evently.LoadTests`.
 
 > **Rate Limiting Note**: `Evently.Api` enables a global fixed-window rate limiter (`RateLimiting:PermitLimit`, default `100` req / `60`s per client, exempting `/health*`). For `load`, `stress`, and `spike` profiles against a dedicated test environment, raise `RateLimiting:PermitLimit` (e.g., `10000`) or set `ACCEPT_RATE_LIMIT_STATUS=true` when intentionally testing rate-limit behavior.
 
@@ -76,7 +76,7 @@ node test/load/k6/check-regression.mjs \
 
 The checker compares `p50Ms`, `p95Ms`, `p99Ms`, `errorRate`, `rps`, and any per-route latency metrics against `test/load/k6/baselines.json` and exits with code `1` if any metric regresses past its configured `maxRegressionPercent` (or `maxErrorRate`).
 
-## Running NBomber (.NET 10)
+## Running NBomber (.NET 11)
 
 ```bash
 # Fast unit tests for baseline loading & regression evaluation (no running API required)
