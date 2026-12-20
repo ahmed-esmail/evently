@@ -2,7 +2,7 @@
 # Runs alongside existing Seq (:8081/:5341) and Jaeger (:16686/:4317/:4318) with zero port collisions.
 #
 # Usage:
-#   docker compose -f docker-compose.yml -f docker-compose.observability.yml --profile observability up -d
+#   OTEL_EXPORTER_OTLP_ENDPOINT=http://evently.otel-collector:4317 docker compose --profile observability up -d
 #
 # Route Evently.Api telemetry through the OTel Collector (traces fan out to both Tempo and Jaeger):
 #   OTEL_EXPORTER_OTLP_ENDPOINT=http://evently.otel-collector:4317 (inside Docker)

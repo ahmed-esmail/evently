@@ -95,3 +95,45 @@ groups:
           description: >-
             Evently PostgreSQL connection pool utilization is {{ $value | humanizePercentage }}
             over the last 5 minutes. Investigate slow queries or connection leaks.
+
+      - alert: OutboxDeadLetterDetected
+        expr: |
+          increase(evently_outbox_messages_dead_lettered_total{service_name=~"Evently|Evently\\.Api"}[15m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+          service: Evently
+          slo: messaging
+        annotations:
+          summary: "Outbox message dead-lettered in module {{ $labels.module }}"
+          description: >-
+            One or more outbox messages in module {{ $labels.module }} exhausted retry attempts
+            and were dead-lettered over the last 15 minutes. Inspect outbox_messages.error immediately.
+
+      - alert: InboxDeadLetterDetected
+        expr: |
+          increase(evently_inbox_messages_dead_lettered_total{service_name=~"Evently|Evently\\.Api"}[15m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+          service: Evently
+          slo: messaging
+        annotations:
+          summary: "Inbox message dead-lettered in module {{ $labels.module }}"
+          description: >-
+            One or more inbox messages in module {{ $labels.module }} exhausted retry attempts
+            and were dead-lettered over the last 15 minutes. Inspect inbox_messages.error immediately.
+
+      - alert: HighRateLimitRejectionRate
+        expr: |
+          sum(rate(http_server_request_duration_seconds_count{service_name=~"Evently|Evently\\.Api", http_response_status_code="429"}[5m])) > 5
+        for: 5m
+        labels:
+          severity: warning
+          service: Evently
+          slo: edge
+        annotations:
+          summary: "Sustained HTTP 429 rate-limit rejections on Evently API"
+          description: >-
+            Evently API is rejecting more than 5 requests/second with HTTP 429 over the last 5 minutes.
+            Check for abusive clients or tune RateLimiting:PermitLimit.
