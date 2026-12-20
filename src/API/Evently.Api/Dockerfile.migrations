@@ -1,14 +1,14 @@
-# Multi-stage Dockerfile for building and running self-contained EF Core 10 migration bundles.
+# Multi-stage Dockerfile for building and running self-contained EF Core 11 migration bundles.
 # Build from the repository root:
 #   docker build -f src/API/Evently.Api/Dockerfile.migrations -t evently-migrations:latest .
 #
 # Run against a target PostgreSQL instance:
 #   docker run --rm -e ConnectionStrings__Database="Host=...;Port=5432;Database=evently;Username=...;Password=..." evently-migrations:latest
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 ARG BUILD_CONFIGURATION=Release
 ARG TARGET_RUNTIME=linux-x64
-ARG DOTNET_EF_VERSION=10.*
+ARG DOTNET_EF_VERSION=11.*
 
 ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 \
     DOTNET_NOLOGO=1 \
@@ -16,7 +16,7 @@ ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 \
 
 WORKDIR /src
 
-# Install EF Core 10 CLI tool in its own cacheable layer
+# Install EF Core 11 CLI tool in its own cacheable layer
 RUN dotnet tool install --global dotnet-ef --version "${DOTNET_EF_VERSION}"
 
 # Copy solution-wide build metadata and source projects
@@ -35,10 +35,10 @@ RUN dotnet restore "src/API/Evently.Api/Evently.Api.csproj" \
         --output /out/migrations
 
 # Minimal, non-root runtime stage with glibc (matches linux-x64/linux-arm64), TLS roots, ICU, and /bin/sh
-FROM mcr.microsoft.com/dotnet/runtime-deps:10.0 AS final
+FROM mcr.microsoft.com/dotnet/runtime-deps:11.0 AS final
 
 LABEL org.opencontainers.image.title="Evently EF Core Migrations" \
-      org.opencontainers.image.description="Self-contained EF Core 10 migration bundles for the Evently Modular Monolith" \
+      org.opencontainers.image.description="Self-contained EF Core 11 migration bundles for the Evently Modular Monolith" \
       org.opencontainers.image.source="https://github.com/ahmed-esmail/evently"
 
 WORKDIR /migrations
