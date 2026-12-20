@@ -4,7 +4,7 @@ This file summarizes the architectural invariants, key files, and build/test ver
 
 ## Project Summary
 
-Evently is a **.NET 10 LTS Modular Monolith** reference application organized into five isolated business modules (`Users`, `Events`, `Ticketing`, `Attendance`, `Audit`), a shared technical kernel (`src/Common/Evently.Common.*`), a `.NET Aspire` local orchestration host (`src/Aspire/Evently.AppHost`), and a single ASP.NET Core composition root (`src/API/Evently.Api`).
+Evently is a **.NET 11 Modular Monolith** reference application organized into five isolated business modules (`Users`, `Events`, `Ticketing`, `Attendance`, `Audit`), a shared technical kernel (`src/Common/Evently.Common.*`), a `.NET Aspire` local orchestration host (`src/Aspire/Evently.AppHost`), and a single ASP.NET Core composition root (`src/API/Evently.Api`).
 
 ## Hard Architectural Invariants
 
