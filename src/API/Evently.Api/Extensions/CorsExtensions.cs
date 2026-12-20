@@ -24,13 +24,6 @@ internal static class CorsExtensions
                         .AllowAnyMethod()
                         .AllowCredentials();
                 }
-                else
-                {
-                    policy
-                        .AllowAnyOrigin()
-                        .AllowAnyHeader()
-                        .AllowAnyMethod();
-                }
             });
         });
 
