@@ -3,10 +3,10 @@
 [![CI](https://github.com/ahmed-esmail/evently/actions/workflows/ci.yml/badge.svg)](https://github.com/ahmed-esmail/evently/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/ahmed-esmail/evently/actions/workflows/codeql.yml/badge.svg)](https://github.com/ahmed-esmail/evently/actions/workflows/codeql.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![.NET 10 LTS](https://img.shields.io/badge/.NET-10.0%20LTS-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
+[![.NET 11](https://img.shields.io/badge/.NET-11.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-**Evently** is an open-source reference application and starter kit demonstrating how to design, build, test, and operate a production-grade **Modular Monolith** in **.NET 10 LTS** using **Clean Architecture**, **Domain-Driven Design (DDD)**, **CQRS**, **Event-Driven Messaging**, and **automated architecture enforcement**.
+**Evently** is an open-source reference application and starter kit demonstrating how to design, build, test, and operate a production-grade **Modular Monolith** in **.NET 11** using **Clean Architecture**, **Domain-Driven Design (DDD)**, **CQRS**, **Event-Driven Messaging**, and **automated architecture enforcement**.
 
 Designed for developers, architects, and teams looking for a practical blueprint to structure maintainable monolithic backends that stay cleanly decoupled — and remain ready to evolve into distributed services if and when scale demands it.
 
@@ -57,7 +57,7 @@ For a deeper technical walkthrough, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE
 flowchart TB
     Client["HTTP Clients / Swagger / Postman"] --> API["Evently.Api (Composition Root & Minimal APIs)"]
 
-    subgraph Monolith["Evently Modular Monolith (.NET 10 LTS)"]
+    subgraph Monolith["Evently Modular Monolith (.NET 11)"]
         API --> Users["Users Module\n(schema: users)"]
         API --> Events["Events Module\n(schema: events)"]
         API --> Ticketing["Ticketing Module\n(schema: ticketing)"]
@@ -133,8 +133,8 @@ sequenceDiagram
 
 | Category | Technologies |
 | :--- | :--- |
-| **Framework & Language** | .NET 10 LTS, C# 14, ASP.NET Core Minimal APIs, Native OpenAPI + Scalar + Swagger UI, API Versioning, Rate Limiting, Brotli/Gzip Compression |
-| **Data Access** | PostgreSQL, Entity Framework Core 10 (writes), Dapper (reads), Redis (distributed cache) |
+| **Framework & Language** | .NET 11, C# 15, ASP.NET Core Minimal APIs, Native OpenAPI + Scalar + Swagger UI, API Versioning, Rate Limiting, Brotli/Gzip Compression |
+| **Data Access** | PostgreSQL, Entity Framework Core 11 (writes), Dapper (reads), Redis (distributed cache) |
 | **Messaging & Scheduling** | MassTransit (In-Memory, RabbitMQ, Azure Service Bus, or Apache Kafka Rider + Redis Saga Repository), Quartz.NET, MediatR |
 | **Validation & Mapping** | FluentValidation, Scrutor |
 | **Auth & Security** | Keycloak (OAuth2 / OIDC), ASP.NET Core JWT Bearer, Custom Permission Policies, Opt-In Multi-Tenancy RLS, OWASP Security Headers, CodeQL |
@@ -178,7 +178,7 @@ Evently/
 │   ├── Evently.ArchitectureTests/  # Cross-module & Common kernel boundary tests
 │   ├── Evently.Common.UnitTests/   # Shared kernel (Result, Entity, Cache, Multi-Tenancy, Kafka, Idempotency) tests
 │   ├── Evently.IntegrationTests/   # End-to-end cross-module integration tests
-│   ├── Evently.LoadTests/          # NBomber .NET 10 load scenarios & baseline evaluator tests
+│   ├── Evently.LoadTests/          # NBomber .NET 11 load scenarios & baseline evaluator tests
 │   └── load/                       # k6 smoke/load/stress/spike profiles, shared baselines.json & regression CLI
 ├── Directory.Build.props           # Shared SDK, nullable, analyzer, and warnings-as-errors settings
 ├── Directory.Packages.props        # Central Package Management & transitive security pins
@@ -212,7 +212,7 @@ Evently includes cross-platform scaffolding scripts so you can generate a comple
 
 ### Prerequisites
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (required for running infrastructure containers and integration tests)
 - Optional: Visual Studio 2022, JetBrains Rider, or VS Code with C# Dev Kit
 
