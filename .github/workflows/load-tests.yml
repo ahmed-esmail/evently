@@ -50,10 +50,10 @@ jobs:
           node -e "JSON.parse(require('node:fs').readFileSync('test/load/k6/baselines.json', 'utf8')); console.log('baselines.json valid');"
           node --check test/load/k6/check-regression.mjs
 
-      - name: Setup .NET 10 SDK
+      - name: Setup .NET 11 SDK
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: "11.0.x"
 
       - name: Run Evently.LoadTests Unit Tests
         run: |
@@ -117,7 +117,7 @@ jobs:
           retention-days: 14
 
   nbomber-load-test:
-    name: Run NBomber Live Load Scenarios (.NET 10)
+    name: Run NBomber Live Load Scenarios (.NET 11)
     runs-on: ubuntu-latest
     needs: validate-suite
     if: ${{ inputs.run_nbomber == true && ((inputs.target_url != '' && inputs.target_url != null) || vars.LOAD_TEST_TARGET_URL != '') }}
@@ -129,10 +129,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup .NET 10 SDK
+      - name: Setup .NET 11 SDK
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: "11.0.x"
 
       - name: Run live NBomber scenarios
         env:
