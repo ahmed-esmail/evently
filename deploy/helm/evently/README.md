@@ -1,15 +1,15 @@
 # Evently Helm Chart
 
-Production-grade Kubernetes Helm chart for **Evently** (.NET 10 LTS Modular Monolith), designed for zero-downtime rolling updates, Pod Security Standards (`Restricted`), and automated EF Core database migrations via Helm hooks.
+Production-grade Kubernetes Helm chart for **Evently** (.NET 11 Modular Monolith), designed for zero-downtime rolling updates, Pod Security Standards (`Restricted`), and automated EF Core database migrations via Helm hooks.
 
 ## Architecture & Migration Workflow
 
 In production Kubernetes deployments, **startup migrations are disabled by default** (`config.applyMigrationsOnStartup: "false"` -> `Database__ApplyMigrationsOnStartup="false"`). Running `context.Database.Migrate()` on API container startup creates DDL lock contention across concurrent replicas, requires elevated schema-altering privileges on the runtime API database user, and delays readiness probes.
 
-Instead, Evently separates database migrations into **self-contained EF Core 10 migration bundles** executed by a hardened Kubernetes `batch/v1` `Job` configured as a Helm `pre-install,pre-upgrade` hook (`templates/migration-hook-job.yaml`):
+Instead, Evently separates database migrations into **self-contained EF Core 11 migration bundles** executed by a hardened Kubernetes `batch/v1` `Job` configured as a Helm `pre-install,pre-upgrade` hook (`templates/migration-hook-job.yaml`):
 
 1. **Build self-contained bundles** for every module (`Users`, `Events`, `Ticketing`, `Attendance`) into `artifacts/migrations/` using `scripts/build-migration-bundles.sh` (Linux/macOS/CI) or `scripts/build-migration-bundles.ps1` (Windows/PowerShell).
-2. **Package the migration runner image** using `src/API/Evently.Api/Dockerfile.migrations`, which copies only the self-contained executables (`efbundle-*`), required runtime config files, `run-migrations.sh`, and `manifest.json` into a minimal, non-root `mcr.microsoft.com/dotnet/runtime-deps:10.0` container.
+2. **Package the migration runner image** using `src/API/Evently.Api/Dockerfile.migrations`, which copies only the self-contained executables (`efbundle-*`), required runtime config files, `run-migrations.sh`, and `manifest.json` into a minimal, non-root `mcr.microsoft.com/dotnet/runtime-deps:11.0` container.
 3. **Execute before rollout** on `helm install` / `helm upgrade` with `--set migrations.enabled=true`:
    - Helm runs the `<release>-migrate` Job (`helm.sh/hook-weight: "-5"`) before updating the API Deployment.
    - `run-migrations.sh` validates `ConnectionStrings__Database` and applies every module bundle sequentially with fail-fast semantics (`set -eu`).
@@ -21,10 +21,10 @@ Instead, Evently separates database migrations into **self-contained EF Core 10 
 
 ### Local / CI Scripts
 
-Install the EF Core 10 CLI tool once if not already installed:
+Install the EF Core 11 CLI tool once if not already installed:
 
 ```bash
-dotnet tool install --global dotnet-ef --version "10.*"
+dotnet tool install --global dotnet-ef --version "11.*"
 ```
 
 **Linux / macOS (Bash):**
