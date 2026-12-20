@@ -28,7 +28,19 @@ internal sealed class RefundPaymentsForEventCommandHandler(
 
         foreach (Payment payment in payments)
         {
-            payment.Refund(payment.Amount - (payment.AmountRefunded ?? decimal.Zero));
+            decimal remainingAmount = payment.Amount - (payment.AmountRefunded ?? decimal.Zero);
+
+            if (remainingAmount <= decimal.Zero)
+            {
+                continue;
+            }
+
+            Result refundResult = payment.Refund(remainingAmount);
+
+            if (refundResult.IsFailure)
+            {
+                return refundResult;
+            }
         }
 
         @event.PaymentsRefunded();

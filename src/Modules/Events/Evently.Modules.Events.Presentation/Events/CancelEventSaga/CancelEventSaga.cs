@@ -27,7 +27,7 @@ public sealed class CancelEventSaga : MassTransitStateMachine<CancelEventState>
             When(EventCanceled)
                 .Publish(context =>
                     new EventCancellationStartedIntegrationEvent(
-                            context.Message.Id,
+                            Guid.NewGuid(),
                             context.Message.OccurredOnUtc,
                             context.Message.EventId))
                 .TransitionTo(CancellationStarted));

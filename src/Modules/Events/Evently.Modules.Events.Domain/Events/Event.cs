@@ -94,9 +94,11 @@ public sealed class Event : Entity
             return Result.Failure(EventErrors.AlreadyStarted);
         }
 
+        bool wasPublished = Status == EventStatus.Published;
+
         Status = EventStatus.Canceled;
 
-        Raise(new EventCanceledDomainEvent(Id));
+        Raise(new EventCanceledDomainEvent(Id, wasPublished));
 
         return Result.Success();
     }

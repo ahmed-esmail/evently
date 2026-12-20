@@ -12,4 +12,7 @@ public static class PaymentErrors
 
     public static readonly Error NotEnoughFunds =
         Error.Problem("Payments.NotEnoughFunds", "There are not enough funds for a refund");
+
+    public static readonly Error InvalidRefundAmount =
+        Error.Problem("Payments.InvalidRefundAmount", "The refund amount must be greater than zero");
 }

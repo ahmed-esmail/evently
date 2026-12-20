@@ -43,14 +43,32 @@ public sealed class Order : Entity
         return order;
     }
 
-    public void AddItem(TicketType ticketType, decimal quantity, decimal price, string currency)
+    public Result AddItem(TicketType ticketType, decimal quantity, decimal price, string currency)
     {
+        if (quantity <= decimal.Zero || decimal.Truncate(quantity) != quantity)
+        {
+            return Result.Failure(OrderErrors.InvalidQuantity);
+        }
+
+        if (!string.IsNullOrEmpty(Currency) &&
+            !string.Equals(Currency, currency, StringComparison.OrdinalIgnoreCase))
+        {
+            return Result.Failure(OrderErrors.CurrencyMismatch);
+        }
+
         var orderItem = OrderItem.Create(Id, ticketType.Id, quantity, price, currency);
 
         _orderItems.Add(orderItem);
 
         TotalPrice = _orderItems.Sum(o => o.Price);
         Currency = currency;
+
+        return Result.Success();
+    }
+
+    public void MarkAsPaid()
+    {
+        Status = OrderStatus.Paid;
     }
 
     public Result IssueTickets()

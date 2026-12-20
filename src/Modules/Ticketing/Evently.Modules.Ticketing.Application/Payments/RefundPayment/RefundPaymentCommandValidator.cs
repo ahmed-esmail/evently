@@ -7,5 +7,6 @@ internal sealed class RefundPaymentCommandValidator : AbstractValidator<RefundPa
     public RefundPaymentCommandValidator()
     {
         RuleFor(c => c.PaymentId).NotEmpty();
+        RuleFor(c => c.Amount).GreaterThan(decimal.Zero);
     }
 }

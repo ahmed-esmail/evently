@@ -12,6 +12,11 @@ internal sealed class EventCanceledDomainEventHandler(IEventBus eventBus)
         EventCanceledDomainEvent domainEvent,
         CancellationToken cancellationToken = default)
     {
+        if (!domainEvent.WasPublished)
+        {
+            return;
+        }
+
         await eventBus.PublishAsync(
             new EventCanceledIntegrationEvent(
                 domainEvent.Id,

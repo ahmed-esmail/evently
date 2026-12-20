@@ -27,7 +27,12 @@ internal sealed class AddItemToCartCommandHandler(
             return Result.Failure(TicketTypeErrors.NotFound(request.TicketTypeId));
         }
 
-        if (ticketType.AvailableQuantity < request.Quantity)
+        Cart cart = await cartService.GetAsync(request.CustomerId, cancellationToken);
+        decimal existingQuantity = cart.Items
+            .Where(item => item.TicketTypeId == request.TicketTypeId)
+            .Sum(item => item.Quantity);
+
+        if (ticketType.AvailableQuantity < existingQuantity + request.Quantity)
         {
             return Result.Failure(TicketTypeErrors.NotEnoughQuantity(ticketType.AvailableQuantity));
         }

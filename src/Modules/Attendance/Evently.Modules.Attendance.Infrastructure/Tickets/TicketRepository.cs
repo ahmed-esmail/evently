@@ -15,4 +15,9 @@ internal sealed class TicketRepository(AttendanceDbContext context) : ITicketRep
     {
         context.Tickets.Add(ticket);
     }
+
+    public void Remove(Ticket ticket)
+    {
+        context.Tickets.Remove(ticket);
+    }
 }

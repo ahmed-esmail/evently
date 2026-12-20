@@ -26,7 +26,12 @@ internal sealed class PublishEventCommandHandler(
             return Result.Failure(EventErrors.NoTicketsFound);
         }
 
-        @event.Publish();
+        Result result = @event.Publish();
+
+        if (result.IsFailure)
+        {
+            return Result.Failure(result.Error);
+        }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

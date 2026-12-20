@@ -44,6 +44,11 @@ public sealed class Payment : Entity
 
     public Result Refund(decimal refundAmount)
     {
+        if (refundAmount <= decimal.Zero)
+        {
+            return Result.Failure(PaymentErrors.InvalidRefundAmount);
+        }
+
         if (AmountRefunded == Amount)
         {
             return Result.Failure(PaymentErrors.AlreadyRefunded);
@@ -55,6 +60,7 @@ public sealed class Payment : Entity
         }
 
         AmountRefunded += refundAmount;
+        RefundedAtUtc = DateTime.UtcNow;
 
         if (Amount == AmountRefunded)
         {

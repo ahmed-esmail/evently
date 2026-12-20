@@ -40,9 +40,9 @@ internal sealed class CreateOrderCommandHandler(
             return Result.Failure(CartErrors.Empty);
         }
 
-        foreach (CartItem cartItem in cart.Items)
+        foreach (CartItem cartItem in cart.Items.OrderBy(item => item.TicketTypeId))
         {
-            // This acquires a pessimistic lock or throws an exception if already locked.
+            // This acquires a pessimistic lock in deterministic order to avoid deadlocks.
             TicketType? ticketType = await ticketTypeRepository.GetWithLockAsync(
                 cartItem.TicketTypeId,
                 cancellationToken);
@@ -59,13 +59,20 @@ internal sealed class CreateOrderCommandHandler(
                 return Result.Failure(result.Error);
             }
 
-            order.AddItem(ticketType, cartItem.Quantity, cartItem.Price, ticketType.Currency);
+            Result addItemResult = order.AddItem(ticketType, cartItem.Quantity, ticketType.Price, ticketType.Currency);
+
+            if (addItemResult.IsFailure)
+            {
+                return addItemResult;
+            }
         }
 
         orderRepository.Insert(order);
 
         // We're faking a payment gateway request here...
         PaymentResponse paymentResponse = await paymentService.ChargeAsync(order.TotalPrice, order.Currency);
+
+        order.MarkAsPaid();
 
         var payment = Payment.Create(
             order,

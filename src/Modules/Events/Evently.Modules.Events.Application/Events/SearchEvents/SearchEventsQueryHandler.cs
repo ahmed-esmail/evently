@@ -18,24 +18,28 @@ internal sealed class SearchEventsQueryHandler(IDbConnectionFactory dbConnection
     {
         await using DbConnection connection = await dbConnectionFactory.OpenConnectionAsync();
 
+        int page = Math.Max(1, request.Page);
+        int pageSize = Math.Clamp(request.PageSize, 1, 100);
+
         var parameters = new SearchEventsParameters(
             (int)EventStatus.Published,
             request.CategoryId,
             request.StartDate?.Date,
             request.EndDate?.Date,
-            request.PageSize,
-            (request.Page - 1) * request.PageSize);
+            pageSize,
+            (page - 1) * pageSize);
 
-        IReadOnlyCollection<EventResponse> events = await GetEventsAsync(connection, parameters);
+        IReadOnlyCollection<EventResponse> events = await GetEventsAsync(connection, parameters, cancellationToken);
 
-        int totalCount = await CountEventsAsync(connection, parameters);
+        int totalCount = await CountEventsAsync(connection, parameters, cancellationToken);
 
-        return new SearchEventsResponse(request.Page, request.PageSize, totalCount, events);
+        return new SearchEventsResponse(page, pageSize, totalCount, events);
     }
 
     private static async Task<IReadOnlyCollection<EventResponse>> GetEventsAsync(
         DbConnection connection,
-        SearchEventsParameters parameters)
+        SearchEventsParameters parameters,
+        CancellationToken cancellationToken)
     {
         const string sql =
             $"""
@@ -52,18 +56,22 @@ internal sealed class SearchEventsQueryHandler(IDbConnectionFactory dbConnection
                 status = @Status AND
                 (@CategoryId IS NULL OR category_id = @CategoryId) AND
                 (@StartDate::timestamp IS NULL OR starts_at_utc >= @StartDate::timestamp) AND
-                (@EndDate::timestamp IS NULL OR ends_at_utc >= @EndDate::timestamp)
+                (@EndDate::timestamp IS NULL OR ends_at_utc <= @EndDate::timestamp)
              ORDER BY starts_at_utc
              OFFSET @Skip
              LIMIT @Take
              """;
 
-        List<EventResponse> events = (await connection.QueryAsync<EventResponse>(sql, parameters)).AsList();
+        List<EventResponse> events = (await connection.QueryAsync<EventResponse>(
+            new CommandDefinition(sql, parameters, cancellationToken: cancellationToken))).AsList();
 
         return events;
     }
 
-    private static async Task<int> CountEventsAsync(DbConnection connection, SearchEventsParameters parameters)
+    private static async Task<int> CountEventsAsync(
+        DbConnection connection,
+        SearchEventsParameters parameters,
+        CancellationToken cancellationToken)
     {
         const string sql =
             """
@@ -73,10 +81,11 @@ internal sealed class SearchEventsQueryHandler(IDbConnectionFactory dbConnection
                status = @Status AND
                (@CategoryId IS NULL OR category_id = @CategoryId) AND
                (@StartDate::timestamp IS NULL OR starts_at_utc >= @StartDate::timestamp) AND
-               (@EndDate::timestamp IS NULL OR ends_at_utc >= @EndDate::timestamp)
+               (@EndDate::timestamp IS NULL OR ends_at_utc <= @EndDate::timestamp)
             """;
 
-        int totalCount = await connection.ExecuteScalarAsync<int>(sql, parameters);
+        int totalCount = await connection.ExecuteScalarAsync<int>(
+            new CommandDefinition(sql, parameters, cancellationToken: cancellationToken));
 
         return totalCount;
     }

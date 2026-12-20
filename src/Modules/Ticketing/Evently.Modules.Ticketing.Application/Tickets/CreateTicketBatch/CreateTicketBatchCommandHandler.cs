@@ -40,7 +40,9 @@ internal sealed class CreateTicketBatchCommandHandler(
                 return Result.Failure(TicketTypeErrors.NotFound(orderItem.TicketTypeId));
             }
 
-            for (int i = 0; i < orderItem.Quantity; i++)
+            int ticketCount = decimal.ToInt32(decimal.Truncate(orderItem.Quantity));
+
+            for (int i = 0; i < ticketCount; i++)
             {
                 var ticket = Ticket.Create(order, ticketType);
 
