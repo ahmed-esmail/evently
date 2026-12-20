@@ -20,12 +20,13 @@ public class ModuleTests : BaseTest
     [Fact]
     public void UsersModule_ShouldNotHaveDependencyOn_AnyOtherModule()
     {
-        string[] otherModules = [EventsNamespace, TicketingNamespace, AttendanceNamespace, AuditNamespace];
-        string[] integrationEventsModules = [
-            EventsIntegrationEventsNamespace,
-            TicketingIntegrationEventsNamespace,
-            AttendanceIntegrationEventsNamespace,
-            AuditIntegrationEventsNamespace];
+        string[] forbiddenNamespaces =
+        [
+            .. ModuleInternalNamespaces(EventsNamespace),
+            .. ModuleInternalNamespaces(TicketingNamespace),
+            .. ModuleInternalNamespaces(AttendanceNamespace),
+            .. ModuleInternalNamespaces(AuditNamespace)
+        ];
 
         List<Assembly> usersAssemblies =
         [
@@ -36,10 +37,8 @@ public class ModuleTests : BaseTest
         ];
 
         Types.InAssemblies(usersAssemblies)
-            .That()
-            .DoNotHaveDependencyOnAny(integrationEventsModules)
             .Should()
-            .NotHaveDependencyOnAny(otherModules)
+            .NotHaveDependencyOnAny(forbiddenNamespaces)
             .GetResult()
             .ShouldBeSuccessful();
     }
@@ -47,12 +46,13 @@ public class ModuleTests : BaseTest
     [Fact]
     public void EventsModule_ShouldNotHaveDependencyOn_AnyOtherModule()
     {
-        string[] otherModules = [UsersNamespace, TicketingNamespace, AttendanceNamespace, AuditNamespace];
-        string[] integrationEventsModules = [
-            UsersIntegrationEventsNamespace,
-            TicketingIntegrationEventsNamespace,
-            AttendanceIntegrationEventsNamespace,
-            AuditIntegrationEventsNamespace];
+        string[] forbiddenNamespaces =
+        [
+            .. ModuleInternalNamespaces(UsersNamespace),
+            .. ModuleInternalNamespaces(TicketingNamespace),
+            .. ModuleInternalNamespaces(AttendanceNamespace),
+            .. ModuleInternalNamespaces(AuditNamespace)
+        ];
 
         List<Assembly> eventsAssemblies =
         [
@@ -63,10 +63,8 @@ public class ModuleTests : BaseTest
         ];
 
         Types.InAssemblies(eventsAssemblies)
-            .That()
-            .DoNotHaveDependencyOnAny(integrationEventsModules)
             .Should()
-            .NotHaveDependencyOnAny(otherModules)
+            .NotHaveDependencyOnAny(forbiddenNamespaces)
             .GetResult()
             .ShouldBeSuccessful();
     }
@@ -74,12 +72,13 @@ public class ModuleTests : BaseTest
     [Fact]
     public void TicketingModule_ShouldNotHaveDependencyOn_AnyOtherModule()
     {
-        string[] otherModules = [UsersNamespace, EventsNamespace, AttendanceNamespace, AuditNamespace];
-        string[] integrationEventsModules = [
-            UsersIntegrationEventsNamespace,
-            EventsIntegrationEventsNamespace,
-            AttendanceIntegrationEventsNamespace,
-            AuditIntegrationEventsNamespace];
+        string[] forbiddenNamespaces =
+        [
+            .. ModuleInternalNamespaces(UsersNamespace),
+            .. ModuleInternalNamespaces(EventsNamespace),
+            .. ModuleInternalNamespaces(AttendanceNamespace),
+            .. ModuleInternalNamespaces(AuditNamespace)
+        ];
 
         List<Assembly> ticketingAssemblies =
         [
@@ -90,10 +89,8 @@ public class ModuleTests : BaseTest
         ];
 
         Types.InAssemblies(ticketingAssemblies)
-            .That()
-            .DoNotHaveDependencyOnAny(integrationEventsModules)
             .Should()
-            .NotHaveDependencyOnAny(otherModules)
+            .NotHaveDependencyOnAny(forbiddenNamespaces)
             .GetResult()
             .ShouldBeSuccessful();
     }
@@ -101,12 +98,13 @@ public class ModuleTests : BaseTest
     [Fact]
     public void AttendanceModule_ShouldNotHaveDependencyOn_AnyOtherModule()
     {
-        string[] otherModules = [UsersNamespace, EventsNamespace, TicketingNamespace, AuditNamespace];
-        string[] integrationEventsModules = [
-            UsersIntegrationEventsNamespace,
-            EventsIntegrationEventsNamespace,
-            TicketingIntegrationEventsNamespace,
-            AuditIntegrationEventsNamespace];
+        string[] forbiddenNamespaces =
+        [
+            .. ModuleInternalNamespaces(UsersNamespace),
+            .. ModuleInternalNamespaces(EventsNamespace),
+            .. ModuleInternalNamespaces(TicketingNamespace),
+            .. ModuleInternalNamespaces(AuditNamespace)
+        ];
 
         List<Assembly> attendanceAssemblies =
         [
@@ -117,10 +115,8 @@ public class ModuleTests : BaseTest
         ];
 
         Types.InAssemblies(attendanceAssemblies)
-            .That()
-            .DoNotHaveDependencyOnAny(integrationEventsModules)
             .Should()
-            .NotHaveDependencyOnAny(otherModules)
+            .NotHaveDependencyOnAny(forbiddenNamespaces)
             .GetResult()
             .ShouldBeSuccessful();
     }
@@ -128,12 +124,13 @@ public class ModuleTests : BaseTest
     [Fact]
     public void AuditModule_ShouldNotHaveDependencyOn_AnyOtherModule()
     {
-        string[] otherModules = [UsersNamespace, EventsNamespace, TicketingNamespace, AttendanceNamespace];
-        string[] integrationEventsModules = [
-            UsersIntegrationEventsNamespace,
-            EventsIntegrationEventsNamespace,
-            TicketingIntegrationEventsNamespace,
-            AttendanceIntegrationEventsNamespace];
+        string[] forbiddenNamespaces =
+        [
+            .. ModuleInternalNamespaces(UsersNamespace),
+            .. ModuleInternalNamespaces(EventsNamespace),
+            .. ModuleInternalNamespaces(TicketingNamespace),
+            .. ModuleInternalNamespaces(AttendanceNamespace)
+        ];
 
         List<Assembly> auditAssemblies =
         [
@@ -144,10 +141,8 @@ public class ModuleTests : BaseTest
         ];
 
         Types.InAssemblies(auditAssemblies)
-            .That()
-            .DoNotHaveDependencyOnAny(integrationEventsModules)
             .Should()
-            .NotHaveDependencyOnAny(otherModules)
+            .NotHaveDependencyOnAny(forbiddenNamespaces)
             .GetResult()
             .ShouldBeSuccessful();
     }

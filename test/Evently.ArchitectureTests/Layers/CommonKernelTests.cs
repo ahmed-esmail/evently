@@ -23,7 +23,8 @@ public sealed class CommonKernelTests : BaseTest
             UsersNamespace,
             EventsNamespace,
             TicketingNamespace,
-            AttendanceNamespace
+            AttendanceNamespace,
+            AuditNamespace
         ];
 
         List<Assembly> commonAssemblies =
@@ -82,7 +83,8 @@ public sealed class CommonKernelTests : BaseTest
             Modules.Users.Presentation.AssemblyReference.Assembly,
             Modules.Events.Presentation.AssemblyReference.Assembly,
             Modules.Ticketing.Presentation.AssemblyReference.Assembly,
-            Modules.Attendance.Presentation.AssemblyReference.Assembly
+            Modules.Attendance.Presentation.AssemblyReference.Assembly,
+            Modules.Audit.Presentation.AssemblyReference.Assembly
         ];
 
         Types.InAssemblies(presentationAssemblies)

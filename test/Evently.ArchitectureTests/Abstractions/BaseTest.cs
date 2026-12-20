@@ -16,4 +16,12 @@ public abstract class BaseTest
 
     protected const string AuditNamespace = "Evently.Modules.Audit";
     protected const string AuditIntegrationEventsNamespace = "Evently.Modules.Audit.IntegrationEvents";
+
+    protected static string[] ModuleInternalNamespaces(string moduleNamespace) =>
+    [
+        $"{moduleNamespace}.Domain",
+        $"{moduleNamespace}.Application",
+        $"{moduleNamespace}.Infrastructure",
+        $"{moduleNamespace}.Presentation"
+    ];
 }
