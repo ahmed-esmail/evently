@@ -33,7 +33,7 @@ public sealed class GlobalExceptionHandlerTests
         ProblemDetails? problem = await JsonSerializer.DeserializeAsync<ProblemDetails>(responseStream);
 
         problem.Should().NotBeNull();
-        problem!.Status.Should().Be(StatusCodes.Status500InternalServerError);
+        problem.Status.Should().Be(StatusCodes.Status500InternalServerError);
         problem.Title.Should().Be("Server failure");
         problem.Extensions.Should().ContainKey("correlationId");
         problem.Extensions["correlationId"]?.ToString().Should().Be("corr-9876");
