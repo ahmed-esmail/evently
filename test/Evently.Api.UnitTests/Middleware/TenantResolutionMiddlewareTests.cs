@@ -215,7 +215,7 @@ public sealed class TenantResolutionMiddlewareTests
         responseBody.Position = 0;
         ProblemDetails? problem = await JsonSerializer.DeserializeAsync<ProblemDetails>(responseBody, JsonOptions);
         problem.Should().NotBeNull();
-        problem!.Status.Should().Be(StatusCodes.Status400BadRequest);
+        problem.Status.Should().Be(StatusCodes.Status400BadRequest);
         problem.Title.Should().Be(TenantErrors.Missing.Code);
         problem.Detail.Should().Be(TenantErrors.Missing.Description);
         problem.Extensions.Should().ContainKey("correlationId");
@@ -279,7 +279,7 @@ public sealed class TenantResolutionMiddlewareTests
         responseBody.Position = 0;
         ProblemDetails? problem = await JsonSerializer.DeserializeAsync<ProblemDetails>(responseBody, JsonOptions);
         problem.Should().NotBeNull();
-        problem!.Title.Should().Be(TenantErrors.InvalidFormat.Code);
+        problem.Title.Should().Be(TenantErrors.InvalidFormat.Code);
     }
 
     [Fact]
