@@ -2,8 +2,8 @@ apiVersion: v2
 name: evently
 description: Production-grade .NET 11 Modular Monolith Helm chart for Evently API
 type: application
-version: 1.0.0
-appVersion: "1.0.0"
+version: 2.0.0
+appVersion: "2.0.0"
 home: https://github.com/ahmed-esmail/evently
 sources:
   - https://github.com/ahmed-esmail/evently

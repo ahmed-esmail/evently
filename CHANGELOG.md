@@ -7,13 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-20
+
 ### Added
-- **Azure Service Bus** transport profile (`MassTransit.Azure.ServiceBus.Core`) via `MessageBrokerSettings` alongside In-Memory and RabbitMQ, with unit tests in `Evently.Common.UnitTests`.
+- **Audit Module (Event Sourcing & Audit Trail)**: Fifth isolated bounded-context module (`audit` schema) with event streams, projection aggregates & rebuild commands, cross-module integration event consumers, REST endpoints, EF Core migrations, unit/architecture tests, and ADR `0014`.
+- **.NET Aspire 17.0.2 Orchestration**: Local distributed application host (`src/Aspire/Evently.AppHost`) and shared resilience/service-discovery library (`src/Aspire/Evently.ServiceDefaults`), documented in ADR `0013`.
+- **Opt-in Multi-Tenancy (PostgreSQL RLS)**: `ITenantContext`, `ITenantScoped`, `TenantResolutionMiddleware`, EF Core tenant connection & `SaveChanges` interceptors across all five module `DbContext`s, tenant-aware Dapper connection decorator, idempotent RLS SQL migration script, and ADR `0011`.
+- **Apache Kafka Transport**: MassTransit Kafka Rider integration (`MassTransit.Kafka`), deterministic topic naming, KRaft Kafka + Kafka UI Docker Compose profile, and ADR `0012`.
+- **Azure Service Bus** transport profile (`MassTransit.Azure.ServiceBus.Core`) via `MessageBrokerSettings` alongside In-Memory, RabbitMQ, and Kafka, with unit tests in `Evently.Common.UnitTests`.
+- **Self-Contained EF Core 11 Migration Bundles**: Cross-platform bundle builders (`scripts/build-migration-bundles.ps1` & `scripts/build-migration-bundles.sh`), multi-stage `src/API/Evently.Api/Dockerfile.migrations`, and Helm `pre-install`/`pre-upgrade` migration hook Job.
+- **LGTM Observability Stack**: OpenTelemetry Collector, Prometheus with SLO/runtime alert rules, Loki, Tempo, and provisioned Grafana dashboards with trace-log correlation (`docker-compose` observability profile).
+- **Load & Performance Regression Suite**: k6 smoke/steady-state/stress/spike profiles, NBomber HTTP scenarios (`test/Evently.LoadTests`), shared JSON baselines, regression checker CLI, and scheduled GitHub Actions workflow (`load-tests.yml`).
 - Configurable `Database:ApplyMigrationsOnStartup` flag for controlled startup in contract tests and production clusters.
 - Fast, zero-Docker **OpenAPI v1 Contract & Route Snapshot Tests** and Scalar UI verification in `Evently.Api.UnitTests`.
 - Cloud-native **Kubernetes Kustomize manifests** (`deploy/kubernetes/`: Namespace, ConfigMap, Secret template, hardened Deployment, Service, HPA, PDB, NetworkPolicy).
 - Production **Helm chart** (`deploy/helm/evently/`) with automated `helm lint --strict`, `helm template`, and `kubectl kustomize` CI checks.
-- Architecture Decision Records `0009` (OpenAPI Contract & Snapshot Testing) and `0010` (Cloud-Native Kubernetes & Helm Deployment).
+- Architecture Decision Records `0009` (OpenAPI Contract & Snapshot Testing) through `0014` (Event Sourcing & Audit Trail).
+
+### Changed
+- **Upgraded to .NET 11 (`net11.0`) & EF Core 11**: Retargeted all projects, `AnalysisLevel 11`, Dockerfiles, Helm metadata, documentation, and CI/CodeQL/Load-Tests/Release workflows to `.NET 11`.
+- Upgraded core packages across the stack: `Npgsql.EntityFrameworkCore.PostgreSQL` `11.0.0`, `EFCore.NamingConventions` `11.0.0`, `Quartz.Extensions.Hosting` `4.10.0` (migrated to Quartz 4 API), `OpenTelemetry.*` `1.22.0`, `FluentValidation` `12.2.0`, `Scalar.AspNetCore` `3.6.0`, `Swashbuckle.AspNetCore` `11.0.1`, `Serilog.AspNetCore` `11.0.1`, `Testcontainers.*` `4.17.0`, `NBomber` `6.7.1`/`7.0.0`, and `SonarAnalyzer.CSharp` `10.38.0.16364`.
+- Parameterized batch sizes in Outbox and Inbox SQL queries across all five modules.
+
+### Fixed
+- Added direct `Microsoft.EntityFrameworkCore.Design` (`11.0.1`) reference to `Evently.Api` for EF Core 11 migration bundle generation (`Dockerfile.migrations`).
+- Restricted default CORS policy when `AllowedOrigins` is empty.
+- Copied `Evently.ServiceDefaults` and `Audit` project files before `dotnet restore` in `src/API/Evently.Api/Dockerfile`.
 
 ## [1.0.0] - 2026-12-16
 
