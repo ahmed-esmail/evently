@@ -121,7 +121,7 @@ public sealed class EventlyLoadScenarios
                     .WithHeader("Accept", "application/json")
                     .WithHeader("X-Api-Version", apiVersion);
 
-                return await Http.Send(httpClient, request);
+                return await httpClient.SendRequest(request);
             })
             .WithoutWarmUp()
             .WithLoadSimulations(
@@ -153,7 +153,7 @@ public sealed class EventlyLoadScenarios
                     request.WithHeader("Authorization", $"Bearer {authToken}");
                 }
 
-                return await Http.Send(httpClient, request);
+                return await httpClient.SendRequest(request);
             })
             .WithWarmUpDuration(TimeSpan.FromSeconds(5))
             .WithLoadSimulations(
@@ -191,7 +191,7 @@ public sealed class EventlyLoadScenarios
                     request.WithHeader("Authorization", $"Bearer {authToken}");
                 }
 
-                return await Http.Send(httpClient, request);
+                return await httpClient.SendRequest(request);
             })
             .WithWarmUpDuration(TimeSpan.FromSeconds(5))
             .WithLoadSimulations(
