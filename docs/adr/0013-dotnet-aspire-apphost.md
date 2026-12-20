@@ -21,4 +21,4 @@ Introduce a first-class **.NET Aspire 17** orchestration layer under `src/Aspire
 ## Consequences
 
 - **Positive:** Developers can launch the entire Evently stack and Aspire Dashboard with a single command (`dotnet run --project src/Aspire/Evently.AppHost` or `aspire run`), gaining built-in OTLP traces/metrics visualization, dependency readiness ordering, and automatic connection string/service discovery wiring while preserving strict module boundaries and Central Package Management.
-- **Negative:** Container image versions and development configuration overrides must be kept aligned between `docker-compose.yml` and `Evently.AppHost/Program.cs`; `Aspire.Hosting.Keycloak` currently tracks a preview package matching the Aspire 17.0.1 release train until its GA release.
+- **Negative:** Container image versions and development configuration overrides must be kept aligned between `docker-compose.yml` and `Evently.AppHost/Program.cs`; `Aspire.Hosting.Keycloak` currently tracks a preview package matching the Aspire 17.0.2 release train until its GA release.
