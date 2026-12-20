@@ -57,10 +57,10 @@ public class AuditEventAppendedDomainEventHandlerTests : BaseTest
 
         // Assert
         capturedEntry.Should().NotBeNull();
-        capturedEntry!.Id.Should().Be(storedEventId);
+        capturedEntry.Id.Should().Be(storedEventId);
         capturedEntry.Version.Should().Be(1);
         capturedTimeline.Should().NotBeNull();
-        capturedTimeline!.EntityId.Should().Be("evt-1");
+        capturedTimeline.EntityId.Should().Be("evt-1");
         capturedTimeline.EventCount.Should().Be(1);
         await unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         await eventBus.Received(1).PublishAsync(
