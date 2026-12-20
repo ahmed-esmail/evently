@@ -15,7 +15,7 @@
       }
     ]
   },
-  "description": "End-to-end observability overview for Evently (.NET 10 LTS Modular Monolith): HTTP RED signals, latency percentiles, .NET runtime memory/GC/threadpool, Npgsql connection pool, live Loki logs, and Tempo distributed traces.",
+  "description": "End-to-end observability overview for Evently (.NET 11 Modular Monolith): HTTP RED signals, latency percentiles, .NET runtime memory/GC/threadpool, Npgsql connection pool, live Loki logs, and Tempo distributed traces.",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
@@ -333,7 +333,7 @@
       "gridPos": { "h": 1, "w": 24, "x": 0, "y": 20 },
       "id": 101,
       "panels": [],
-      "title": ".NET 10 Runtime — Memory, GC & ThreadPool",
+      "title": ".NET 11 Runtime — Memory, GC & ThreadPool",
       "type": "row"
     },
     {

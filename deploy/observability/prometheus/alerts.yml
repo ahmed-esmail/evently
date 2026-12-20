@@ -1,5 +1,5 @@
 # Evently SLO and Runtime Alerting Rules
-# Aligned with OpenTelemetry .NET 10 semantic conventions (DiagnosticsConfig.ServiceName = "Evently").
+# Aligned with OpenTelemetry .NET 11 semantic conventions (DiagnosticsConfig.ServiceName = "Evently").
 
 groups:
   - name: evently.slo.alerts

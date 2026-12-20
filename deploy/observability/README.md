@@ -6,7 +6,7 @@ This directory contains a complete, pre-provisioned **Grafana + Prometheus + Lok
 
 ```mermaid
 flowchart LR
-    API["Evently.Api (.NET 10 LTS)\nOTel service.name = Evently\nSerilog Application = Evently.Api"]
+    API["Evently.Api (.NET 11)\nOTel service.name = Evently\nSerilog Application = Evently.Api"]
 
     API -->|"OTLP gRPC :4317 / HTTP :4318\n(Traces, Metrics, Logs)"| OTEL["OpenTelemetry Collector\nevently.otel-collector\n(host :4327 / :4328)"]
     API -->|"Serilog Sink\n(Optional parallel logs)"| SEQ["Seq\nevently.seq\n(host :8081 / :5341)"]
