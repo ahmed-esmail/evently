@@ -37,7 +37,7 @@
     <PackageVersion Include="MassTransit.Redis" Version="8.5.13" />
     <PackageVersion Include="MediatR" Version="12.5.0" />
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
-    <PackageVersion Include="Quartz.Extensions.Hosting" Version="3.14.0" />
+    <PackageVersion Include="Quartz.Extensions.Hosting" Version="4.10.0" />
     <PackageVersion Include="Scrutor" Version="7.0.0" />
     <PackageVersion Include="Ulid" Version="1.4.1" />
 

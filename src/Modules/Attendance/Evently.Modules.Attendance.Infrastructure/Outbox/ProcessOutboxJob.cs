@@ -25,12 +25,12 @@ internal sealed class ProcessOutboxJob(
 {
     private const string ModuleName = "Attendance";
 
-    public async Task Execute(IJobExecutionContext context)
+    public async ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         logger.LogInformation("{Module} - Beginning to process outbox messages", ModuleName);
 
         await using DbConnection connection = await dbConnectionFactory.OpenConnectionAsync();
-        await using DbTransaction transaction = await connection.BeginTransactionAsync();
+        await using DbTransaction transaction = await connection.BeginTransactionAsync(cancellationToken);
 
         IReadOnlyList<OutboxMessageResponse> outboxMessages = await GetOutboxMessagesAsync(connection, transaction);
 
@@ -53,7 +53,7 @@ internal sealed class ProcessOutboxJob(
 
                 foreach (IDomainEventHandler domainEventHandler in handlers)
                 {
-                    await domainEventHandler.Handle(domainEvent, context.CancellationToken);
+                    await domainEventHandler.Handle(domainEvent, cancellationToken);
                 }
             }
             catch (Exception caughtException)
@@ -70,7 +70,7 @@ internal sealed class ProcessOutboxJob(
             await UpdateOutboxMessageAsync(connection, transaction, outboxMessage, exception);
         }
 
-        await transaction.CommitAsync();
+        await transaction.CommitAsync(cancellationToken);
 
         logger.LogInformation("{Module} - Completed processing outbox messages", ModuleName);
     }

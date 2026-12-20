@@ -24,6 +24,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Quartz;
 
 namespace Evently.Modules.Attendance.Infrastructure;
 
@@ -75,11 +76,11 @@ public static class AttendanceModule
 
         services.Configure<OutboxOptions>(configuration.GetSection("Attendance:Outbox"));
 
-        services.ConfigureOptions<ConfigureProcessOutboxJob>();
+        services.ConfigureAllQuartzSchedulers(ConfigureProcessOutboxJob.Configure);
 
         services.Configure<InboxOptions>(configuration.GetSection("Attendance:Inbox"));
 
-        services.ConfigureOptions<ConfigureProcessInboxJob>();
+        services.ConfigureAllQuartzSchedulers(ConfigureProcessInboxJob.Configure);
     }
 
     private static void AddDomainEventHandlers(this IServiceCollection services)

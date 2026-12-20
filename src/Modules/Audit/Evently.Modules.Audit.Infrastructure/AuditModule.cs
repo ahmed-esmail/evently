@@ -20,6 +20,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Quartz;
 
 namespace Evently.Modules.Audit.Infrastructure;
 
@@ -72,11 +73,11 @@ public static class AuditModule
 
         services.Configure<OutboxOptions>(configuration.GetSection("Audit:Outbox"));
 
-        services.ConfigureOptions<ConfigureProcessOutboxJob>();
+        services.ConfigureAllQuartzSchedulers(ConfigureProcessOutboxJob.Configure);
 
         services.Configure<InboxOptions>(configuration.GetSection("Audit:Inbox"));
 
-        services.ConfigureOptions<ConfigureProcessInboxJob>();
+        services.ConfigureAllQuartzSchedulers(ConfigureProcessInboxJob.Configure);
     }
 
     private static void AddDomainEventHandlers(this IServiceCollection services)

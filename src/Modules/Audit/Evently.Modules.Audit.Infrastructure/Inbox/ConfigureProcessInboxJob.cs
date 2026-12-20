@@ -1,23 +1,27 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Quartz;
 
 namespace Evently.Modules.Audit.Infrastructure.Inbox;
 
-internal sealed class ConfigureProcessInboxJob(IOptions<InboxOptions> inboxOptions)
-    : IConfigureOptions<QuartzOptions>
+internal static class ConfigureProcessInboxJob
 {
-    private readonly InboxOptions _inboxOptions = inboxOptions.Value;
-
-    public void Configure(QuartzOptions options)
+    public static void Configure(IQuartzBuilder builder)
     {
         string jobName = typeof(ProcessInboxJob).FullName!;
 
-        options
+        builder
             .AddJob<ProcessInboxJob>(configure => configure.WithIdentity(jobName))
-            .AddTrigger(configure =>
+            .AddTrigger((serviceProvider, configure) =>
+            {
+                InboxOptions inboxOptions = serviceProvider.GetRequiredService<IOptions<InboxOptions>>().Value;
+
                 configure
                     .ForJob(jobName)
                     .WithSimpleSchedule(schedule =>
-                        schedule.WithIntervalInSeconds(_inboxOptions.IntervalInSeconds).RepeatForever()));
+                        schedule
+                            .WithInterval(TimeSpan.FromSeconds(inboxOptions.IntervalInSeconds))
+                            .RepeatForever());
+            });
     }
 }

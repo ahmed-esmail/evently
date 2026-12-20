@@ -1,23 +1,27 @@
-﻿using Microsoft.Extensions.Options;
+﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Quartz;
 
 namespace Evently.Modules.Ticketing.Infrastructure.Outbox;
 
-internal sealed class ConfigureProcessOutboxJob(IOptions<OutboxOptions> outboxOptions)
-    : IConfigureOptions<QuartzOptions>
+internal static class ConfigureProcessOutboxJob
 {
-    private readonly OutboxOptions _outboxOptions = outboxOptions.Value;
-
-    public void Configure(QuartzOptions options)
+    public static void Configure(IQuartzBuilder builder)
     {
         string jobName = typeof(ProcessOutboxJob).FullName!;
 
-        options
+        builder
             .AddJob<ProcessOutboxJob>(configure => configure.WithIdentity(jobName))
-            .AddTrigger(configure =>
+            .AddTrigger((serviceProvider, configure) =>
+            {
+                OutboxOptions outboxOptions = serviceProvider.GetRequiredService<IOptions<OutboxOptions>>().Value;
+
                 configure
                     .ForJob(jobName)
                     .WithSimpleSchedule(schedule =>
-                        schedule.WithIntervalInSeconds(_outboxOptions.IntervalInSeconds).RepeatForever()));
+                        schedule
+                            .WithInterval(TimeSpan.FromSeconds(outboxOptions.IntervalInSeconds))
+                            .RepeatForever());
+            });
     }
 }
