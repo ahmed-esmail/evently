@@ -1,17 +1,39 @@
 ﻿using System.Buffers;
 using System.Text.Json;
 using Evently.Common.Application.Caching;
+using Evently.Common.Application.MultiTenancy;
+using Evently.Common.Infrastructure.Diagnostics;
 using Microsoft.Extensions.Caching.Distributed;
 
 namespace Evently.Common.Infrastructure.Caching;
 
-internal sealed class CacheService(IDistributedCache cache) : ICacheService
+internal sealed class CacheService(
+    IDistributedCache cache,
+    ITenantContext? tenantContext = null) : ICacheService
 {
     public async Task<T?> GetAsync<T>(string key, CancellationToken cancellationToken = default)
     {
-        byte[]? bytes = await cache.GetAsync(key, cancellationToken);
+        string scopedKey = ScopeKey(key);
+        byte[]? bytes = await cache.GetAsync(scopedKey, cancellationToken);
 
-        return bytes is null ? default : Deserialize<T>(bytes);
+        if (bytes is null)
+        {
+            EventlyMetrics.RecordCacheLookup("miss");
+            return default;
+        }
+
+        try
+        {
+            T? value = Deserialize<T>(bytes);
+            EventlyMetrics.RecordCacheLookup("hit");
+            return value;
+        }
+        catch (JsonException)
+        {
+            EventlyMetrics.RecordCacheLookup("corrupt");
+            await cache.RemoveAsync(scopedKey, cancellationToken);
+            return default;
+        }
     }
 
     public Task SetAsync<T>(
@@ -22,15 +44,20 @@ internal sealed class CacheService(IDistributedCache cache) : ICacheService
     {
         byte[] bytes = Serialize(value);
 
-        return cache.SetAsync(key, bytes, CacheOptions.Create(expiration), cancellationToken);
+        return cache.SetAsync(ScopeKey(key), bytes, CacheOptions.Create(expiration), cancellationToken);
     }
 
     public Task RemoveAsync(string key, CancellationToken cancellationToken = default) =>
-        cache.RemoveAsync(key, cancellationToken);
+        cache.RemoveAsync(ScopeKey(key), cancellationToken);
 
-    private static T Deserialize<T>(byte[] bytes)
+    private string ScopeKey(string key) =>
+        tenantContext?.HasTenant == true
+            ? $"tenant:{tenantContext.TenantId}:{key}"
+            : key;
+
+    private static T? Deserialize<T>(byte[] bytes)
     {
-        return JsonSerializer.Deserialize<T>(bytes)!;
+        return JsonSerializer.Deserialize<T>(bytes);
     }
 
     private static byte[] Serialize<T>(T value)

@@ -31,8 +31,10 @@ internal sealed class IntegrationEventConsumer<TIntegrationEvent>(IDbConnectionF
             """
             INSERT INTO audit.inbox_messages(id, type, content, occurred_on_utc)
             VALUES (@Id, @Type, @Content::jsonb, @OccurredOnUtc)
+            ON CONFLICT (id) DO NOTHING
             """;
 
-        await connection.ExecuteAsync(sql, inboxMessage);
+        await connection.ExecuteAsync(
+            new CommandDefinition(sql, inboxMessage, cancellationToken: context.CancellationToken));
     }
 }

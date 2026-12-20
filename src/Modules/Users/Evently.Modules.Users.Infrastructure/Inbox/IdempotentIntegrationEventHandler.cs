@@ -1,4 +1,4 @@
-﻿using System.Data.Common;
+using System.Data.Common;
 using Dapper;
 using Evently.Common.Application.Data;
 using Evently.Common.Application.EventBus;
@@ -55,6 +55,7 @@ internal sealed class IdempotentIntegrationEventHandler<TIntegrationEvent>(
             """
             INSERT INTO users.inbox_message_consumers(inbox_message_id, name)
             VALUES (@InboxMessageId, @Name)
+            ON CONFLICT (inbox_message_id, name) DO NOTHING
             """;
 
         await dbConnection.ExecuteAsync(sql, inboxMessageConsumer);

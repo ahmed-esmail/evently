@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Reflection;
 using Asp.Versioning;
 using Asp.Versioning.Builder;
@@ -12,9 +13,13 @@ using Evently.Common.Presentation.Endpoints;
 using Evently.Modules.Attendance.Infrastructure;
 using Evently.Modules.Audit.Infrastructure;
 using Evently.Modules.Events.Infrastructure;
+using Evently.Modules.Events.IntegrationEvents;
 using Evently.Modules.Ticketing.Infrastructure;
+using Evently.Modules.Ticketing.IntegrationEvents;
 using Evently.Modules.Users.Infrastructure;
+using Evently.Modules.Users.IntegrationEvents;
 using Evently.ServiceDefaults;
+using Microsoft.AspNetCore.HttpOverrides;
 using Scalar.AspNetCore;
 using Serilog;
 
@@ -22,10 +27,30 @@ WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
 
-builder.Host.UseSerilog((context, loggerConfig) => loggerConfig.ReadFrom.Configuration(context.Configuration));
+builder.Host.UseSerilog(
+    (context, loggerConfig) => loggerConfig.ReadFrom.Configuration(context.Configuration),
+    writeToProviders: true);
 
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
-builder.Services.AddProblemDetails();
+builder.Services.AddProblemDetails(options =>
+{
+    options.CustomizeProblemDetails = context =>
+    {
+        context.ProblemDetails.Instance ??= context.HttpContext.Request.Path;
+        context.ProblemDetails.Extensions["correlationId"] = context.HttpContext.TraceIdentifier;
+
+        string? traceId = Activity.Current?.TraceId.ToString();
+        if (!string.IsNullOrWhiteSpace(traceId))
+        {
+            context.ProblemDetails.Extensions["traceId"] = traceId;
+        }
+    };
+});
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+});
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerDocumentation();
@@ -61,7 +86,23 @@ builder.Services.AddInfrastructure(
     ],
     databaseConnectionString,
     redisConnectionString,
-    messageBrokerSettings);
+    messageBrokerSettings,
+    moduleConfigureRiders: messageBrokerSettings?.ResolveTransport() == MessageBrokerTransport.Kafka
+        ? [
+            rider =>
+            {
+                KafkaSettings kafka = messageBrokerSettings.Kafka;
+                rider.AddKafkaProducer<UserRegisteredIntegrationEvent>(kafka);
+                rider.AddKafkaProducer<UserProfileUpdatedIntegrationEvent>(kafka);
+                rider.AddKafkaProducer<EventPublishedIntegrationEvent>(kafka);
+                rider.AddKafkaProducer<EventRescheduledIntegrationEvent>(kafka);
+                rider.AddKafkaProducer<EventCanceledIntegrationEvent>(kafka);
+                rider.AddKafkaProducer<OrderCreatedIntegrationEvent>(kafka);
+                rider.AddKafkaProducer<TicketIssuedIntegrationEvent>(kafka);
+                rider.AddKafkaProducer<TicketArchivedIntegrationEvent>(kafka);
+            }
+          ]
+        : null);
 
 builder.Services.AddApiMultiTenancy(builder.Configuration);
 
@@ -69,7 +110,9 @@ Uri keyCloakHealthUrl = builder.Configuration.GetKeyCloakHealthUrl();
 
 builder.Services.AddApiHealthChecks(databaseConnectionString, redisConnectionString, keyCloakHealthUrl);
 
-builder.Configuration.AddModuleConfiguration(["users", "events", "ticketing", "attendance", "audit"]);
+builder.Configuration.AddModuleConfiguration(
+    ["users", "events", "ticketing", "attendance", "audit"],
+    builder.Environment.EnvironmentName);
 
 builder.Services.AddEventsModule(builder.Configuration);
 
@@ -98,6 +141,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapApiHealthChecks();
+
+app.UseForwardedHeaders();
 
 app.UseCorrelationId();
 

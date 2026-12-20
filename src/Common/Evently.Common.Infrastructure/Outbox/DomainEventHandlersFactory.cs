@@ -15,11 +15,12 @@ public static class DomainEventHandlersFactory
         Assembly assembly)
     {
         Type[] domainEventHandlerTypes = HandlersDictionary.GetOrAdd(
-            $"{assembly.GetName().Name}{type.Name}",
+            $"{assembly.GetName().Name}-{type.FullName ?? type.Name}",
             _ =>
             {
                 Type[] domainEventHandlerTypes = assembly.GetTypes()
-                    .Where(t => t.IsAssignableTo(typeof(IDomainEventHandler<>).MakeGenericType(type)))
+                    .Where(t => !t.IsAbstract && !t.IsInterface &&
+                                t.IsAssignableTo(typeof(IDomainEventHandler<>).MakeGenericType(type)))
                     .ToArray();
 
                 return domainEventHandlerTypes;

@@ -1,10 +1,12 @@
-﻿using System.Data;
+using System.Data;
 using System.Data.Common;
 using Dapper;
 using Evently.Common.Application.Clock;
 using Evently.Common.Application.Data;
 using Evently.Common.Application.EventBus;
+using Evently.Common.Infrastructure.Diagnostics;
 using Evently.Common.Infrastructure.Inbox;
+using Evently.Common.Infrastructure.Outbox;
 using Evently.Common.Infrastructure.Serialization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -31,7 +33,10 @@ internal sealed class ProcessInboxJob(
         await using DbConnection connection = await dbConnectionFactory.OpenConnectionAsync();
         await using DbTransaction transaction = await connection.BeginTransactionAsync(cancellationToken);
 
-        IReadOnlyList<InboxMessageResponse> inboxMessages = await GetInboxMessagesAsync(connection, transaction);
+        IReadOnlyList<InboxMessageResponse> inboxMessages = await GetInboxMessagesAsync(
+            connection,
+            transaction,
+            cancellationToken);
 
         foreach (InboxMessageResponse inboxMessage in inboxMessages)
         {
@@ -66,7 +71,7 @@ internal sealed class ProcessInboxJob(
                 exception = caughtException;
             }
 
-            await UpdateInboxMessageAsync(connection, transaction, inboxMessage, exception);
+            await UpdateInboxMessageAsync(connection, transaction, inboxMessage, exception, cancellationToken);
         }
 
         await transaction.CommitAsync(cancellationToken);
@@ -76,24 +81,28 @@ internal sealed class ProcessInboxJob(
 
     private async Task<IReadOnlyList<InboxMessageResponse>> GetInboxMessagesAsync(
         IDbConnection connection,
-        IDbTransaction transaction)
+        IDbTransaction transaction,
+        CancellationToken cancellationToken)
     {
         const string sql =
             $"""
              SELECT
                 id AS {nameof(InboxMessageResponse.Id)},
-                content AS {nameof(InboxMessageResponse.Content)}
+                content AS {nameof(InboxMessageResponse.Content)},
+                error AS {nameof(InboxMessageResponse.Error)}
              FROM attendance.inbox_messages
              WHERE processed_on_utc IS NULL
              ORDER BY occurred_on_utc
              LIMIT @BatchSize
-             FOR UPDATE
+             FOR UPDATE SKIP LOCKED
              """;
 
         IEnumerable<InboxMessageResponse> inboxMessages = await connection.QueryAsync<InboxMessageResponse>(
-            sql,
-            new { inboxOptions.Value.BatchSize },
-            transaction: transaction);
+            new CommandDefinition(
+                sql,
+                new { inboxOptions.Value.BatchSize },
+                transaction: transaction,
+                cancellationToken: cancellationToken));
 
         return inboxMessages.AsList();
     }
@@ -102,8 +111,26 @@ internal sealed class ProcessInboxJob(
         IDbConnection connection,
         IDbTransaction transaction,
         InboxMessageResponse inboxMessage,
-        Exception? exception)
+        Exception? exception,
+        CancellationToken cancellationToken)
     {
+        MessageRetryPolicy.RetryOutcome outcome = MessageRetryPolicy.Evaluate(
+            inboxMessage.Error,
+            exception,
+            dateTimeProvider.UtcNow);
+
+        EventlyMetrics.RecordInboxOutcome(ModuleName, exception is null, outcome.IsDeadLettered);
+
+        if (outcome.IsDeadLettered)
+        {
+            logger.LogCritical(
+                exception,
+                "{Module} - Inbox message {MessageId} dead-lettered after {Attempts} attempts",
+                ModuleName,
+                inboxMessage.Id,
+                outcome.AttemptCount);
+        }
+
         const string sql =
             """
             UPDATE attendance.inbox_messages
@@ -113,15 +140,17 @@ internal sealed class ProcessInboxJob(
             """;
 
         await connection.ExecuteAsync(
-            sql,
-            new
-            {
-                inboxMessage.Id,
-                ProcessedOnUtc = dateTimeProvider.UtcNow,
-                Error = exception?.ToString()
-            },
-            transaction: transaction);
+            new CommandDefinition(
+                sql,
+                new
+                {
+                    inboxMessage.Id,
+                    outcome.ProcessedOnUtc,
+                    outcome.Error
+                },
+                transaction: transaction,
+                cancellationToken: cancellationToken));
     }
 
-    internal sealed record InboxMessageResponse(Guid Id, string Content);
+    internal sealed record InboxMessageResponse(Guid Id, string Content, string? Error);
 }

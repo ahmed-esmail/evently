@@ -1,4 +1,4 @@
-﻿using System.Data.Common;
+using System.Data.Common;
 using Dapper;
 using Evently.Common.Application.Data;
 using Evently.Common.Application.EventBus;
@@ -30,9 +30,11 @@ internal sealed class IntegrationEventConsumer<TIntegrationEvent>(IDbConnectionF
         const string sql =
             """
             INSERT INTO events.inbox_messages(id, type, content, occurred_on_utc)
-            VALUES (@Id, @Type, @Content::json, @OccurredOnUtc)
+            VALUES (@Id, @Type, @Content::jsonb, @OccurredOnUtc)
+            ON CONFLICT (id) DO NOTHING
             """;
 
-        await connection.ExecuteAsync(sql, inboxMessage);
+        await connection.ExecuteAsync(
+            new CommandDefinition(sql, inboxMessage, cancellationToken: context.CancellationToken));
     }
 }

@@ -1,4 +1,6 @@
+using System.Text;
 using Evently.Common.Infrastructure.Caching;
+using Evently.Common.Infrastructure.MultiTenancy;
 using FluentAssertions;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Memory;
@@ -34,5 +36,44 @@ public sealed class CacheServiceTests
         string? actual = await cacheService.GetAsync<string>("test:evict");
 
         actual.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task CacheService_ShouldIsolateEntriesPerTenant()
+    {
+        var distributedCache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+        var tenantContext = new AsyncLocalTenantContext();
+        var cacheService = new CacheService(distributedCache, tenantContext);
+
+        using (tenantContext.SetTenant("tenant-a"))
+        {
+            await cacheService.SetAsync("shared-key", "alpha-value");
+        }
+
+        using (tenantContext.SetTenant("tenant-b"))
+        {
+            string? fromB = await cacheService.GetAsync<string>("shared-key");
+            fromB.Should().BeNull();
+
+            await cacheService.SetAsync("shared-key", "beta-value");
+        }
+
+        using (tenantContext.SetTenant("tenant-a"))
+        {
+            string? fromA = await cacheService.GetAsync<string>("shared-key");
+            fromA.Should().Be("alpha-value");
+        }
+    }
+
+    [Fact]
+    public async Task GetAsync_ShouldRecoverGracefully_WhenCachedJsonIsCorrupt()
+    {
+        var distributedCache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+        await distributedCache.SetAsync("corrupt:item", Encoding.UTF8.GetBytes("{not-valid-json"));
+        var cacheService = new CacheService(distributedCache);
+
+        CachedItem? result = await cacheService.GetAsync<CachedItem>("corrupt:item");
+
+        result.Should().BeNull();
     }
 }

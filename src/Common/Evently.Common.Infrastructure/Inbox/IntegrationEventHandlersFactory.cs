@@ -15,11 +15,12 @@ public static class IntegrationEventHandlersFactory
         Assembly assembly)
     {
         Type[] integrationEventHandlerTypes = HandlersDictionary.GetOrAdd(
-            $"{assembly.GetName().Name}-{type.Name}",
+            $"{assembly.GetName().Name}-{type.FullName ?? type.Name}",
             _ =>
             {
                 Type[] integrationEventHandlers = assembly.GetTypes()
-                    .Where(t => t.IsAssignableTo(typeof(IIntegrationEventHandler<>).MakeGenericType(type)))
+                    .Where(t => !t.IsAbstract && !t.IsInterface &&
+                                t.IsAssignableTo(typeof(IIntegrationEventHandler<>).MakeGenericType(type)))
                     .ToArray();
 
                 return integrationEventHandlers;

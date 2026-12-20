@@ -55,6 +55,7 @@ internal sealed class IdempotentIntegrationEventHandler<TIntegrationEvent>(
             """
             INSERT INTO audit.inbox_message_consumers(inbox_message_id, name)
             VALUES (@InboxMessageId, @Name)
+            ON CONFLICT (inbox_message_id, name) DO NOTHING
             """;
 
         await dbConnection.ExecuteAsync(sql, inboxMessageConsumer);

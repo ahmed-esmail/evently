@@ -1,4 +1,4 @@
-﻿using System.Data.Common;
+using System.Data.Common;
 using Dapper;
 using Evently.Common.Application.Data;
 using Evently.Common.Application.Messaging;
@@ -54,6 +54,7 @@ internal sealed class IdempotentDomainEventHandler<TDomainEvent>(
             """
             INSERT INTO attendance.outbox_message_consumers(outbox_message_id, name)
             VALUES (@OutboxMessageId, @Name)
+            ON CONFLICT (outbox_message_id, name) DO NOTHING
             """;
 
         await dbConnection.ExecuteAsync(sql, outboxMessageConsumer);

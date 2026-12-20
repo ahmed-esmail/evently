@@ -8,12 +8,15 @@ using Evently.Common.Infrastructure.Authorization;
 using Evently.Common.Infrastructure.Caching;
 using Evently.Common.Infrastructure.Clock;
 using Evently.Common.Infrastructure.Data;
+using Evently.Common.Infrastructure.Diagnostics;
 using Evently.Common.Infrastructure.EventBus;
+using Evently.Common.Infrastructure.MultiTenancy;
 using Evently.Common.Infrastructure.Outbox;
 using MassTransit;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
+using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
@@ -30,7 +33,9 @@ public static class InfrastructureConfiguration
         Action<IRegistrationConfigurator>[] moduleConfigureConsumers,
         string databaseConnectionString,
         string redisConnectionString,
-        MessageBrokerSettings? messageBrokerSettings = null)
+        MessageBrokerSettings? messageBrokerSettings = null,
+        Action<IRiderRegistrationConfigurator>[]? moduleConfigureRiders = null,
+        Action<IRiderRegistrationContext, IKafkaFactoryConfigurator>[]? moduleConfigureKafkaEndpoints = null)
     {
         services.AddAuthenticationInternal();
 
@@ -38,7 +43,13 @@ public static class InfrastructureConfiguration
 
         services.TryAddSingleton<IDateTimeProvider, DateTimeProvider>();
 
-        services.TryAddSingleton<IEventBus, EventBus.EventBus>();
+        MessageBrokerTransport transport = messageBrokerSettings?.ResolveTransport()
+            ?? MessageBrokerTransport.InMemory;
+
+        services.TryAddSingleton<IEventBus>(sp => new EventBus.EventBus(
+            sp.GetRequiredService<IBus>(),
+            sp.GetRequiredService<IServiceScopeFactory>(),
+            transport));
 
         services.TryAddSingleton<InsertOutboxMessagesInterceptor>();
 
@@ -61,12 +72,17 @@ public static class InfrastructureConfiguration
 
         services.AddQuartzHostedService(options => options.WaitForJobsToComplete = true);
 
+        bool redisConnected = false;
         try
         {
-            IConnectionMultiplexer connectionMultiplexer = ConnectionMultiplexer.Connect(redisConnectionString);
+            var redisOptions = ConfigurationOptions.Parse(redisConnectionString);
+            redisOptions.AbortOnConnectFail = false;
+
+            IConnectionMultiplexer connectionMultiplexer = ConnectionMultiplexer.Connect(redisOptions);
             services.AddSingleton(connectionMultiplexer);
             services.AddStackExchangeRedisCache(options =>
                 options.ConnectionMultiplexerFactory = () => Task.FromResult(connectionMultiplexer));
+            redisConnected = true;
         }
         catch
         {
@@ -84,9 +100,6 @@ public static class InfrastructureConfiguration
 
             configure.SetKebabCaseEndpointNameFormatter();
 
-            MessageBrokerTransport transport = messageBrokerSettings?.ResolveTransport()
-                ?? MessageBrokerTransport.InMemory;
-
             switch (transport)
             {
                 case MessageBrokerTransport.RabbitMq:
@@ -98,6 +111,7 @@ public static class InfrastructureConfiguration
                             host.Password(messageBrokerSettings.RabbitMq.Password);
                         });
 
+                        ConfigureBusResilienceAndFilters(cfg, context);
                         cfg.ConfigureEndpoints(context);
                     });
                     break;
@@ -107,26 +121,31 @@ public static class InfrastructureConfiguration
                     {
                         cfg.Host(messageBrokerSettings!.AzureServiceBus.ConnectionString);
 
+                        ConfigureBusResilienceAndFilters(cfg, context);
                         cfg.ConfigureEndpoints(context);
                     });
                     break;
 
                 case MessageBrokerTransport.Kafka:
-                    configure.ConfigureKafkaRider(messageBrokerSettings!.Kafka);
+                    configure.ConfigureKafkaRider(
+                        messageBrokerSettings!.Kafka,
+                        moduleConfigureRiders,
+                        moduleConfigureKafkaEndpoints);
                     break;
 
                 default:
                     configure.UsingInMemory((context, cfg) =>
                     {
+                        ConfigureBusResilienceAndFilters(cfg, context);
                         cfg.ConfigureEndpoints(context);
                     });
                     break;
             }
         });
 
-        if (messageBrokerSettings?.ResolveTransport() == MessageBrokerTransport.Kafka)
+        if (transport == MessageBrokerTransport.Kafka)
         {
-            services.AddKafkaIntegrationEventProducer(messageBrokerSettings.Kafka);
+            services.AddKafkaIntegrationEventProducer(messageBrokerSettings!.Kafka);
         }
 
         services
@@ -138,9 +157,13 @@ public static class InfrastructureConfiguration
                     .AddAspNetCoreInstrumentation()
                     .AddHttpClientInstrumentation()
                     .AddEntityFrameworkCoreInstrumentation()
-                    .AddRedisInstrumentation()
                     .AddNpgsql()
                     .AddSource(MassTransit.Logging.DiagnosticHeaders.DefaultListenerName);
+
+                if (redisConnected)
+                {
+                    tracing.AddRedisInstrumentation();
+                }
 
                 tracing.AddOtlpExporter();
             })
@@ -151,11 +174,33 @@ public static class InfrastructureConfiguration
                     .AddHttpClientInstrumentation()
                     .AddRuntimeInstrumentation()
                     .AddMeter(serviceName)
+                    .AddMeter(EventlyMetrics.MeterName)
+                    .AddMeter("MassTransit")
+                    .AddMeter("Microsoft.AspNetCore.RateLimiting")
                     .AddMeter("Npgsql");
 
                 metrics.AddOtlpExporter();
+            })
+            .WithLogging(logging =>
+            {
+                logging.AddOtlpExporter();
             });
 
         return services;
+    }
+
+    private static void ConfigureBusResilienceAndFilters(
+        IBusFactoryConfigurator configurator,
+        IBusRegistrationContext context)
+    {
+        configurator.UseMessageRetry(retry => retry.Exponential(
+            retryLimit: 3,
+            minInterval: TimeSpan.FromMilliseconds(200),
+            maxInterval: TimeSpan.FromSeconds(5),
+            intervalDelta: TimeSpan.FromMilliseconds(200)));
+
+        configurator.UsePublishFilter(typeof(TenantPublishFilter<>), context);
+        configurator.UseSendFilter(typeof(TenantSendFilter<>), context);
+        configurator.UseConsumeFilter(typeof(TenantConsumeFilter<>), context);
     }
 }
