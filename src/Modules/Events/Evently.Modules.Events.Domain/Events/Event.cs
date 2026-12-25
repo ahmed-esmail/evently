@@ -71,17 +71,31 @@ public sealed class Event : Entity
         return Result.Success();
     }
 
-    public void Reschedule(DateTime startsAtUtc, DateTime? endsAtUtc)
+    public Result Reschedule(DateTime startsAtUtc, DateTime? endsAtUtc)
     {
-        if (StartsAtUtc == startsAtUtc && EndsAtUtc == endsAtUtc)
+        if (Status == EventStatus.Canceled)
         {
-            return;
+            return Result.Failure(EventErrors.AlreadyCanceled);
         }
 
-        StartsAtUtc = startsAtUtc;
-        EndsAtUtc = endsAtUtc;
+        Result<EventPeriod> period = EventPeriod.Create(startsAtUtc, endsAtUtc);
+
+        if (period.IsFailure)
+        {
+            return Result.Failure(period.Error);
+        }
+
+        if (StartsAtUtc == startsAtUtc && EndsAtUtc == endsAtUtc)
+        {
+            return Result.Success();
+        }
+
+        StartsAtUtc = period.Value.StartsAtUtc;
+        EndsAtUtc = period.Value.EndsAtUtc;
 
         Raise(new EventRescheduledDomainEvent(Id, StartsAtUtc, EndsAtUtc));
+
+        return Result.Success();
     }
 
     public Result Cancel(DateTime utcNow)
