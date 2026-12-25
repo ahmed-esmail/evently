@@ -1,3 +1,4 @@
+using Evently.Common.Application.Clock;
 using Evently.Common.Application.Data;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
@@ -20,6 +21,7 @@ internal sealed class CreateOrderCommandHandler(
     IPaymentRepository paymentRepository,
     IPaymentService paymentService,
     CartService cartService,
+    IDateTimeProvider clock,
     IUnitOfWork unitOfWork) : ICommandHandler<CreateOrderCommand>
 {
     public async Task<Result> Handle(CreateOrderCommand request, CancellationToken cancellationToken)
@@ -33,7 +35,7 @@ internal sealed class CreateOrderCommandHandler(
             return Result.Failure(CustomerErrors.NotFound(request.CustomerId));
         }
 
-        var order = Order.Create(customer);
+        var order = Order.Create(customer, clock.UtcNow);
 
         Cart cart = await cartService.GetAsync(customer.Id, cancellationToken);
 

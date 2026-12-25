@@ -37,7 +37,7 @@ public class CreateTicketBatchCommandHandlerTests : BaseTest
         TicketType canceledTicketType = TicketType.Create(Guid.NewGuid(), canceledEvent.Id, "VIP", 100m, "USD", 10m).Value;
         TicketType activeTicketType = TicketType.Create(Guid.NewGuid(), activeEvent.Id, "GA", 50m, "USD", 10m).Value;
 
-        var order = Order.Create(customer);
+        var order = Order.Create(customer, DateTime.UnixEpoch);
         order.AddItem(canceledTicketType, 2m, 100m, "USD");
         order.AddItem(activeTicketType, 3m, 50m, "USD");
 
@@ -78,7 +78,7 @@ public class CreateTicketBatchCommandHandlerTests : BaseTest
         canceledEvent.Cancel();
         TicketType canceledTicketType = TicketType.Create(Guid.NewGuid(), canceledEvent.Id, "VIP", 100m, "USD", 10m).Value;
 
-        var order = Order.Create(customer);
+        var order = Order.Create(customer, DateTime.UnixEpoch);
         order.AddItem(canceledTicketType, 2m, 100m, "USD");
         order.ClearDomainEvents();
 
@@ -110,7 +110,7 @@ public class CreateTicketBatchCommandHandlerTests : BaseTest
     public async Task Handle_ShouldReturnFailure_WhenOrderTicketsWereAlreadyIssued()
     {
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
-        var order = Order.Create(customer);
+        var order = Order.Create(customer, DateTime.UnixEpoch);
         order.IssueTickets();
 
         _orderRepository.GetWithLockAsync(order.Id, Arg.Any<CancellationToken>()).Returns(order);

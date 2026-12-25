@@ -1,4 +1,5 @@
 using Evently.Common.Application.Caching;
+using Evently.Common.Application.Clock;
 using Evently.Common.Application.Data;
 using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Application.Abstractions.Data;
@@ -63,6 +64,7 @@ public class CreateOrderCommandHandlerTests : BaseTest
             _paymentRepository,
             _paymentService,
             cartService,
+            Substitute.For<IDateTimeProvider>(),
             _unitOfWork);
 
         Result result = await handler.Handle(new CreateOrderCommand(customer.Id), CancellationToken.None);
@@ -106,6 +108,7 @@ public class CreateOrderCommandHandlerTests : BaseTest
             _paymentRepository,
             _paymentService,
             cartService,
+            Substitute.For<IDateTimeProvider>(),
             _unitOfWork);
 
         Result result = await handler.Handle(new CreateOrderCommand(customer.Id), CancellationToken.None);

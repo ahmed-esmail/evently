@@ -20,7 +20,7 @@ public class OrderTests : BaseTest
             Faker.Name.LastName());
 
         //Act
-        Result<Order> result = Order.Create(customer);
+        Result<Order> result = Order.Create(customer, DateTime.UnixEpoch);
 
         //Assert
         OrderCreatedDomainEvent domainEvent =
@@ -39,7 +39,7 @@ public class OrderTests : BaseTest
             Faker.Name.FirstName(),
             Faker.Name.LastName());
 
-        Result<Order> result = Order.Create(customer);
+        Result<Order> result = Order.Create(customer, DateTime.UnixEpoch);
 
         result.Value.IssueTickets();
         Order order = result.Value;
@@ -61,7 +61,7 @@ public class OrderTests : BaseTest
             Faker.Name.FirstName(),
             Faker.Name.LastName());
 
-        Result<Order> result = Order.Create(customer);
+        Result<Order> result = Order.Create(customer, DateTime.UnixEpoch);
 
         //Act
         result.Value.IssueTickets();
@@ -77,7 +77,7 @@ public class OrderTests : BaseTest
     public void AddItem_ShouldReturnFailure_WhenQuantityIsFractional()
     {
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
-        var order = Order.Create(customer);
+        var order = Order.Create(customer, DateTime.UnixEpoch);
         TicketType ticketType = TicketType.Create(Guid.NewGuid(), Guid.NewGuid(), "VIP", 100m, "USD", 10m).Value;
 
         Result result = order.AddItem(ticketType, 0.01m, 100m, "USD");
@@ -90,7 +90,7 @@ public class OrderTests : BaseTest
     public void AddItem_ShouldReturnFailure_WhenCurrenciesDoNotMatch()
     {
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
-        var order = Order.Create(customer);
+        var order = Order.Create(customer, DateTime.UnixEpoch);
         TicketType usdTicket = TicketType.Create(Guid.NewGuid(), Guid.NewGuid(), "USD Ticket", 50m, "USD", 10m).Value;
         TicketType eurTicket = TicketType.Create(Guid.NewGuid(), Guid.NewGuid(), "EUR Ticket", 50m, "EUR", 10m).Value;
 
@@ -106,7 +106,7 @@ public class OrderTests : BaseTest
     public void MarkAsPaid_ShouldTransitionStatusToPaid()
     {
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
-        var order = Order.Create(customer);
+        var order = Order.Create(customer, DateTime.UnixEpoch);
 
         order.MarkAsPaid();
 

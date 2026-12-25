@@ -20,7 +20,7 @@ public class TicketTests : BaseTest
             Faker.Name.FirstName(),
             Faker.Name.LastName());
 
-        var order = Order.Create(customer);
+        var order = Order.Create(customer, DateTime.UnixEpoch);
 
         DateTime startsAtUtc = DateTime.UtcNow;
         var @event = Event.Create(
@@ -61,7 +61,7 @@ public class TicketTests : BaseTest
             Faker.Name.FirstName(),
             Faker.Name.LastName());
 
-        var order = Order.Create(customer);
+        var order = Order.Create(customer, DateTime.UnixEpoch);
 
         DateTime startsAtUtc = DateTime.UtcNow;
         var @event = Event.Create(

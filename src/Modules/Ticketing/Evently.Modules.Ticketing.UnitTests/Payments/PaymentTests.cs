@@ -19,7 +19,7 @@ public class PaymentTests : BaseTest
             Faker.Name.FirstName(),
             Faker.Name.LastName());
 
-        var order = Order.Create(customer);
+        var order = Order.Create(customer, DateTime.UnixEpoch);
 
         //Act
         Result<Payment> result = Payment.Create(
@@ -47,7 +47,7 @@ public class PaymentTests : BaseTest
             Faker.Name.FirstName(),
             Faker.Name.LastName());
 
-        var order = Order.Create(customer);
+        var order = Order.Create(customer, DateTime.UnixEpoch);
 
         Result<Payment> paymentResult = Payment.Create(
             order,
@@ -72,7 +72,7 @@ public class PaymentTests : BaseTest
     public void Refund_ShouldReturnFailure_WhenAmountIsNotPositive(decimal invalidAmount)
     {
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
-        var order = Order.Create(customer);
+        var order = Order.Create(customer, DateTime.UnixEpoch);
         var payment = Payment.Create(order, Guid.NewGuid(), 100m, "USD");
 
         Result result = payment.Refund(invalidAmount);
@@ -86,7 +86,7 @@ public class PaymentTests : BaseTest
     public void Refund_ShouldSetRefundedAtUtc_WhenValidRefundProcessed()
     {
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
-        var order = Order.Create(customer);
+        var order = Order.Create(customer, DateTime.UnixEpoch);
         var payment = Payment.Create(order, Guid.NewGuid(), 100m, "USD");
 
         Result result = payment.Refund(40m);
@@ -100,7 +100,7 @@ public class PaymentTests : BaseTest
     public void RefundForEvent_ShouldRefundOnlyCanceledEventAmount_WhenOrderHasMultipleEvents()
     {
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
-        var order = Order.Create(customer);
+        var order = Order.Create(customer, DateTime.UnixEpoch);
         var payment = Payment.Create(order, Guid.NewGuid(), 300m, "USD");
         var canceledEventId = Guid.NewGuid();
 
@@ -125,7 +125,7 @@ public class PaymentTests : BaseTest
     public void RefundForEvent_ShouldBeIdempotent_WhenRepeatedForSameEvent()
     {
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
-        var order = Order.Create(customer);
+        var order = Order.Create(customer, DateTime.UnixEpoch);
         var payment = Payment.Create(order, Guid.NewGuid(), 300m, "USD");
         var canceledEventId = Guid.NewGuid();
 
@@ -148,7 +148,7 @@ public class PaymentTests : BaseTest
     public void RefundForEvent_ShouldCapByRemainingBalance_WhenExistingPartialRefundExists()
     {
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
-        var order = Order.Create(customer);
+        var order = Order.Create(customer, DateTime.UnixEpoch);
         var payment = Payment.Create(order, Guid.NewGuid(), 300m, "USD");
         var eventId = Guid.NewGuid();
 
@@ -171,7 +171,7 @@ public class PaymentTests : BaseTest
     public void RefundForEvent_ShouldReturnZero_WhenPaymentIsAlreadyFullyRefunded()
     {
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
-        var order = Order.Create(customer);
+        var order = Order.Create(customer, DateTime.UnixEpoch);
         var payment = Payment.Create(order, Guid.NewGuid(), 100m, "USD");
         var eventId = Guid.NewGuid();
 
@@ -190,7 +190,7 @@ public class PaymentTests : BaseTest
     public void RefundForEvent_ShouldRefundEachEventSeparately_WhenBothEventsAreCanceled()
     {
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
-        var order = Order.Create(customer);
+        var order = Order.Create(customer, DateTime.UnixEpoch);
         var payment = Payment.Create(order, Guid.NewGuid(), 300m, "USD");
         var firstEventId = Guid.NewGuid();
         var secondEventId = Guid.NewGuid();
@@ -213,7 +213,7 @@ public class PaymentTests : BaseTest
     public void Refund_ShouldTreatNullAmountRefundedAsZero_WhenLegacyRowHasNullAmountRefunded()
     {
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
-        var order = Order.Create(customer);
+        var order = Order.Create(customer, DateTime.UnixEpoch);
         var payment = Payment.Create(order, Guid.NewGuid(), 100m, "USD");
 
         typeof(Payment)

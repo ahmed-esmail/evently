@@ -29,7 +29,7 @@ public class RefundPaymentsForEventCommandHandlerTests : BaseTest
     {
         var canceledEvent = Event.Create(Guid.NewGuid(), "Event A", "Desc", "Loc", DateTime.UtcNow.AddDays(1), null);
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
-        var order = Order.Create(customer);
+        var order = Order.Create(customer, DateTime.UnixEpoch);
         // Mixed-event order: Event A had two lines totaling 175 (2x50 + 1x75), Event B had 120 -> total payment 295.
         var payment = Payment.Create(order, Guid.NewGuid(), 295m, "USD");
 
@@ -57,7 +57,7 @@ public class RefundPaymentsForEventCommandHandlerTests : BaseTest
     {
         var canceledEvent = Event.Create(Guid.NewGuid(), "Event A", "Desc", "Loc", DateTime.UtcNow.AddDays(1), null);
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
-        var order = Order.Create(customer);
+        var order = Order.Create(customer, DateTime.UnixEpoch);
         var payment = Payment.Create(order, Guid.NewGuid(), 300m, "USD");
 
         _eventRepository.GetWithShareLockAsync(canceledEvent.Id, Arg.Any<CancellationToken>())
@@ -85,7 +85,7 @@ public class RefundPaymentsForEventCommandHandlerTests : BaseTest
     {
         var canceledEvent = Event.Create(Guid.NewGuid(), "Event A", "Desc", "Loc", DateTime.UtcNow.AddDays(1), null);
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
-        var order = Order.Create(customer);
+        var order = Order.Create(customer, DateTime.UnixEpoch);
         var payment = Payment.Create(order, Guid.NewGuid(), 300m, "USD");
         payment.Refund(240m);
         payment.ClearDomainEvents();
@@ -110,7 +110,7 @@ public class RefundPaymentsForEventCommandHandlerTests : BaseTest
     {
         var canceledEvent = Event.Create(Guid.NewGuid(), "Event A", "Desc", "Loc", DateTime.UtcNow.AddDays(1), null);
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
-        var order = Order.Create(customer);
+        var order = Order.Create(customer, DateTime.UnixEpoch);
         var firstPayment = Payment.Create(order, Guid.NewGuid(), 100m, "USD");
         var secondPayment = Payment.Create(order, Guid.NewGuid(), 100m, "USD");
 

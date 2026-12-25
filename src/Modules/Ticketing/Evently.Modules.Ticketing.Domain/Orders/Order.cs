@@ -28,14 +28,14 @@ public sealed class Order : Entity
 
     public IReadOnlyCollection<OrderItem> OrderItems => _orderItems.ToList();
 
-    public static Order Create(Customer customer)
+    public static Order Create(Customer customer, DateTime utcNow)
     {
         var order = new Order
         {
             Id = Guid.NewGuid(),
             CustomerId = customer.Id,
             Status = OrderStatus.Pending,
-            CreatedAtUtc = DateTime.UtcNow
+            CreatedAtUtc = utcNow
         };
 
         order.Raise(new OrderCreatedDomainEvent(order.Id));
