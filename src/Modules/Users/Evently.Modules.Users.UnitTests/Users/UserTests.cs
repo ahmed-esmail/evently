@@ -17,11 +17,19 @@ public class UserTests : BaseTest
     }
 
     [Fact]
+    public void Email_ShouldPreserveTheAddressUsedForRegistration()
+    {
+        const string address = "Test+Events@example.com";
+        Email email = Email.Create(address).Value;
+        User.Create(email, "A", "B", "identity").Email.Should().Be(address);
+    }
+
+    [Fact]
     public void Create_ShouldReturnUser()
     {
         // Act
         var user = User.Create(
-            Faker.Internet.Email(),
+            Email.Create(Faker.Internet.Email()).Value,
             Faker.Name.FirstName(),
             Faker.Name.LastName(),
             Guid.NewGuid().ToString());
@@ -35,7 +43,7 @@ public class UserTests : BaseTest
     {
         // Act
         var user = User.Create(
-            Faker.Internet.Email(),
+            Email.Create(Faker.Internet.Email()).Value,
             Faker.Name.FirstName(),
             Faker.Name.LastName(),
             Guid.NewGuid().ToString());
@@ -49,7 +57,7 @@ public class UserTests : BaseTest
     {
         // Act
         var user = User.Create(
-            Faker.Internet.Email(),
+            Email.Create(Faker.Internet.Email()).Value,
             Faker.Name.FirstName(),
             Faker.Name.LastName(),
             Guid.NewGuid().ToString());
@@ -66,7 +74,7 @@ public class UserTests : BaseTest
     {
         // Arrange
         var user = User.Create(
-            Faker.Internet.Email(),
+            Email.Create(Faker.Internet.Email()).Value,
             Faker.Name.FirstName(),
             Faker.Name.LastName(),
             Guid.NewGuid().ToString());
@@ -88,7 +96,7 @@ public class UserTests : BaseTest
     {
         // Arrange
         var user = User.Create(
-            Faker.Internet.Email(),
+            Email.Create(Faker.Internet.Email()).Value,
             Faker.Name.FirstName(),
             Faker.Name.LastName(),
             Guid.NewGuid().ToString());
