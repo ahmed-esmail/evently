@@ -104,25 +104,26 @@ internal sealed class CreateOrderCommandHandler(
             }
         }
 
-        orderRepository.Insert(order);
-
-        // We're faking a payment gateway request here...
-        PaymentResponse paymentResponse = await paymentService.ChargeAsync(order.TotalPrice, order.Currency);
-
-        Result<Money> charged = Money.Create(paymentResponse.Amount, paymentResponse.Currency);
-        if (charged.IsFailure)
+        Result<Money> total = order.BeginPayment();
+        if (total.IsFailure)
         {
-            return Result.Failure(charged.Error);
+            return Result.Failure(total.Error);
         }
 
-        order.MarkAsPaid();
+        PaymentResponse response = await paymentService.ChargeAsync(total.Value);
+        if (response.TransactionId.Value == Guid.Empty)
+        {
+            return Result.Failure(PaymentErrors.MissingTransaction);
+        }
 
-        var payment = Payment.Create(
-            order,
-            new PaymentTransactionId(paymentResponse.TransactionId),
-            charged.Value,
-            clock.UtcNow);
+        Result paid = order.MarkAsPaid(response.Charged);
+        if (paid.IsFailure)
+        {
+            return paid;
+        }
 
+        var payment = Payment.Create(order, response.TransactionId, response.Charged, clock.UtcNow);
+        orderRepository.Insert(order);
         paymentRepository.Insert(payment);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);

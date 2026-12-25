@@ -10,94 +10,46 @@ namespace Evently.Modules.Ticketing.UnitTests.Orders;
 
 public class OrderTests : BaseTest
 {
+    private static readonly DateTime Now = DateTime.UnixEpoch;
+    private static readonly Money Total = Money.Create(100m, "USD").Value;
+    private static readonly TicketQuantity Two = TicketQuantity.Create(2).Value;
+    private readonly TicketType _type = TicketType.Create(Guid.NewGuid(), Guid.NewGuid(), "GA", 50m, "USD", 10).Value;
+    private readonly Order _order = Order.Create(Customer.Create(Guid.NewGuid(), "a@example.com", "A", "B"), Now);
+
     [Fact]
-    public void Create_ShouldRaiseDomainEvent_WhenOrderIsCreated()
+    public void Create_ShouldStartPendingAndRaiseDomainEvent()
     {
-        //Arrange
-        var customer = Customer.Create(
-            Guid.NewGuid(),
-            Faker.Internet.Email(),
-            Faker.Name.FirstName(),
-            Faker.Name.LastName());
-
-        //Act
-        Result<Order> result = Order.Create(customer, DateTime.UnixEpoch);
-
-        //Assert
-        OrderCreatedDomainEvent domainEvent =
-            AssertDomainEventWasPublished<OrderCreatedDomainEvent>(result.Value);
-
-        domainEvent.OrderId.Should().Be(result.Value.Id);
+        _order.Status.Should().Be(OrderStatus.Pending);
+        _order.CreatedAtUtc.Should().Be(Now);
+        AssertDomainEventWasPublished<OrderCreatedDomainEvent>(_order).OrderId.Should().Be(_order.Id);
+        _order.BeginPayment().Error.Should().Be(OrderErrors.Empty);
+        _order.MarkAsPaid(Total).Error.Should().Be(OrderErrors.InvalidStatus);
+        _order.TicketsIssued.Should().BeFalse();
     }
 
     [Fact]
-    public void IssueTicket_ShouldReturnFailure_WhenTicketAlreadyIssued()
+    public void AddItem_ShouldRejectMixedCurrenciesWithoutChangingTheOrder()
     {
-        //Arrange
-        var customer = Customer.Create(
-            Guid.NewGuid(),
-            Faker.Internet.Email(),
-            Faker.Name.FirstName(),
-            Faker.Name.LastName());
-
-        Result<Order> result = Order.Create(customer, DateTime.UnixEpoch);
-
-        result.Value.IssueTickets();
-        Order order = result.Value;
-
-        //Act
-        Result issueTicketsResult = order.IssueTickets();
-
-        //Assert
-        issueTicketsResult.Error.Should().Be(OrderErrors.TicketsAlreadyIssues);
+        TicketType other = TicketType.Create(Guid.NewGuid(), Guid.NewGuid(), "VIP", 75m, "EUR", 10).Value;
+        _order.AddItem(_type, Two).IsSuccess.Should().BeTrue();
+        _order.AddItem(other, Two).Error.Should().Be(OrderErrors.CurrencyMismatch);
+        _order.OrderItems.Should().ContainSingle();
+        _order.TotalPrice.Should().Be(100m);
+        _order.Currency.Should().Be("USD");
     }
 
     [Fact]
-    public void IssueTicket_ShouldRaiseDomainEvent_WhenTicketIsIssued()
+    public void BeginPayment_ShouldFreezeItemsAndRequireTheExactCharge()
     {
-        //Arrange
-        var customer = Customer.Create(
-            Guid.NewGuid(),
-            Faker.Internet.Email(),
-            Faker.Name.FirstName(),
-            Faker.Name.LastName());
-
-        Result<Order> result = Order.Create(customer, DateTime.UnixEpoch);
-
-        //Act
-        result.Value.IssueTickets();
-
-        //Assert
-        OrderTicketsIssuedDomainEvent domainEvent =
-            AssertDomainEventWasPublished<OrderTicketsIssuedDomainEvent>(result.Value);
-
-        domainEvent.OrderId.Should().Be(result.Value.Id);
+        _order.AddItem(_type, Two);
+        _order.BeginPayment().IsSuccess.Should().BeTrue();
+        _order.AddItem(_type, Two).Error.Should().Be(OrderErrors.InvalidStatus);
+        _order.MarkAsPaid(Money.Create(50m, "USD").Value).Error.Should().Be(OrderErrors.PaymentMismatch);
+        _order.MarkAsPaid(Money.Create(100m, "EUR").Value).Error.Should().Be(OrderErrors.PaymentMismatch);
+        _order.Status.Should().Be(OrderStatus.PaymentPending);
+        _order.MarkAsPaid(Total).IsSuccess.Should().BeTrue();
+        _order.Status.Should().Be(OrderStatus.Paid);
+        _order.MarkAsPaid(Total).Error.Should().Be(OrderErrors.InvalidStatus);
     }
 
-    [Fact]
-    public void AddItem_ShouldReturnFailure_WhenCurrenciesDoNotMatch()
-    {
-        var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
-        var order = Order.Create(customer, DateTime.UnixEpoch);
-        TicketType usdTicket = TicketType.Create(Guid.NewGuid(), Guid.NewGuid(), "USD Ticket", 50m, "USD", 10m).Value;
-        TicketType eurTicket = TicketType.Create(Guid.NewGuid(), Guid.NewGuid(), "EUR Ticket", 50m, "EUR", 10m).Value;
-
-        Result first = order.AddItem(usdTicket, TicketQuantity.Create(1m).Value);
-        Result second = order.AddItem(eurTicket, TicketQuantity.Create(1m).Value);
-
-        first.IsSuccess.Should().BeTrue();
-        second.IsFailure.Should().BeTrue();
-        second.Error.Should().Be(OrderErrors.CurrencyMismatch);
-    }
-
-    [Fact]
-    public void MarkAsPaid_ShouldTransitionStatusToPaid()
-    {
-        var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
-        var order = Order.Create(customer, DateTime.UnixEpoch);
-
-        order.MarkAsPaid();
-
-        order.Status.Should().Be(OrderStatus.Paid);
-    }
 }

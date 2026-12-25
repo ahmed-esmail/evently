@@ -6,6 +6,7 @@ using Evently.Modules.Ticketing.Application.Abstractions.Data;
 using Evently.Modules.Ticketing.Application.Abstractions.Payments;
 using Evently.Modules.Ticketing.Application.Carts;
 using Evently.Modules.Ticketing.Application.Orders.CreateOrder;
+using Evently.Modules.Ticketing.Domain;
 using Evently.Modules.Ticketing.Domain.Customers;
 using Evently.Modules.Ticketing.Domain.Events;
 using Evently.Modules.Ticketing.Domain.Orders;
@@ -73,7 +74,7 @@ public class CreateOrderCommandHandlerTests : BaseTest
         result.Error.Should().Be(EventErrors.Canceled(canceledEvent.Id));
         activeTicketType.AvailableQuantity.Should().Be(10m);
         canceledTicketType.AvailableQuantity.Should().Be(10m);
-        await _paymentService.DidNotReceive().ChargeAsync(Arg.Any<decimal>(), Arg.Any<string>());
+        await _paymentService.DidNotReceive().ChargeAsync(Arg.Any<Money>());
         _orderRepository.DidNotReceive().Insert(Arg.Any<Order>());
         _paymentRepository.DidNotReceive().Insert(Arg.Any<Payment>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -97,7 +98,9 @@ public class CreateOrderCommandHandlerTests : BaseTest
                 Arg.Any<CancellationToken>())
             .Returns([activeEvent]);
         _ticketTypeRepository.GetWithLockAsync(ticketType.Id, Arg.Any<CancellationToken>()).Returns(ticketType);
-        _paymentService.ChargeAsync(100m, "USD").Returns(new PaymentResponse(Guid.NewGuid(), 100m, "USD"));
+        Money total = Money.Create(100m, "USD").Value;
+        var transactionId = new PaymentTransactionId(Guid.NewGuid());
+        _paymentService.ChargeAsync(total).Returns(new PaymentResponse(transactionId, total));
 
         var cartService = new CartService(_cacheService);
         var handler = new CreateOrderCommandHandler(

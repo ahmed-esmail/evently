@@ -1,3 +1,6 @@
-﻿namespace Evently.Modules.Ticketing.Application.Abstractions.Payments;
+﻿using Evently.Modules.Ticketing.Domain;
+using Evently.Modules.Ticketing.Domain.Payments;
 
-public sealed record PaymentResponse(Guid TransactionId, decimal Amount, string Currency);
+namespace Evently.Modules.Ticketing.Application.Abstractions.Payments;
+
+public sealed record PaymentResponse(PaymentTransactionId TransactionId, Money Charged);

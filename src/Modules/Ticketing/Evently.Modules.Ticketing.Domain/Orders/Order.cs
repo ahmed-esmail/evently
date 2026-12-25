@@ -80,9 +80,41 @@ public sealed class Order : Entity
         return Result.Success();
     }
 
-    public void MarkAsPaid()
+    public Result<Money> BeginPayment()
     {
+        if (Status != OrderStatus.Pending)
+        {
+            return Result.Failure<Money>(OrderErrors.InvalidStatus);
+        }
+
+        if (_orderItems.Count == 0)
+        {
+            return Result.Failure<Money>(OrderErrors.Empty);
+        }
+
+        Result<Money> total = Money.Create(TotalPrice, Currency);
+        if (total.IsSuccess)
+        {
+            Status = OrderStatus.PaymentPending;
+        }
+
+        return total;
+    }
+
+    public Result MarkAsPaid(Money charged)
+    {
+        if (Status != OrderStatus.PaymentPending)
+        {
+            return Result.Failure(OrderErrors.InvalidStatus);
+        }
+
+        if (charged.Amount != TotalPrice || charged.Currency != Currency)
+        {
+            return Result.Failure(OrderErrors.PaymentMismatch);
+        }
+
         Status = OrderStatus.Paid;
+        return Result.Success();
     }
 
     public Result IssueTickets()
