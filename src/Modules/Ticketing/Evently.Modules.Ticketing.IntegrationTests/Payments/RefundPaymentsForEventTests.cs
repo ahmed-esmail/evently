@@ -1,0 +1,251 @@
+using System.Data.Common;
+using Dapper;
+using Evently.Common.Application.Data;
+using Evently.Common.Domain;
+using Evently.Modules.Ticketing.Application.Carts.AddItemToCart;
+using Evently.Modules.Ticketing.Application.Events.CancelEvent;
+using Evently.Modules.Ticketing.Application.Orders.CreateOrder;
+using Evently.Modules.Ticketing.Application.Payments.RefundPayment;
+using Evently.Modules.Ticketing.Application.Payments.RefundPaymentsForEvent;
+using Evently.Modules.Ticketing.Application.TicketTypes.UpdateTicketTypePrice;
+using Evently.Modules.Ticketing.Domain.Payments;
+using Evently.Modules.Ticketing.IntegrationTests.Abstractions;
+using FluentAssertions;
+using MediatR;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Evently.Modules.Ticketing.IntegrationTests.Payments;
+
+public class RefundPaymentsForEventTests : BaseIntegrationTest
+{
+    public RefundPaymentsForEventTests(IntegrationTestWebAppFactory factory)
+        : base(factory)
+    {
+    }
+
+    [Fact]
+    public async Task Should_RefundOnlyPaidOrderItemsForCanceledEvent_WhenOrderSpansMultipleEventsAndLinesAndPriceChanges()
+    {
+        Guid customerId = await Sender.CreateCustomerAsync(Guid.NewGuid());
+        var eventA = Guid.NewGuid();
+        var eventB = Guid.NewGuid();
+        var ticketTypeA1 = Guid.NewGuid();
+        var ticketTypeA2 = Guid.NewGuid();
+        var ticketTypeB1 = Guid.NewGuid();
+
+        await Sender.CreateEventWithTicketTypesAsync(
+            eventA,
+            (ticketTypeA1, 50m, 10m),
+            (ticketTypeA2, 75m, 10m));
+        await Sender.CreateEventWithTicketTypesAsync(
+            eventB,
+            (ticketTypeB1, 120m, 10m));
+
+        (await Sender.Send(new AddItemToCartCommand(customerId, ticketTypeA1, 2m))).IsSuccess.Should().BeTrue();
+        (await Sender.Send(new AddItemToCartCommand(customerId, ticketTypeA2, 1m))).IsSuccess.Should().BeTrue();
+        (await Sender.Send(new AddItemToCartCommand(customerId, ticketTypeB1, 1m))).IsSuccess.Should().BeTrue();
+        (await Sender.Send(new CreateOrderCommand(customerId))).IsSuccess.Should().BeTrue();
+
+        // Mutate ticket type price after payment to verify refund uses paid order_item.price.
+        (await Sender.Send(new UpdateTicketTypePriceCommand(ticketTypeA1, 999m))).IsSuccess.Should().BeTrue();
+
+        (await Sender.Send(new CancelEventCommand(eventA))).IsSuccess.Should().BeTrue();
+
+        Result firstRefund = await Sender.Send(new RefundPaymentsForEventCommand(eventA));
+        firstRefund.IsSuccess.Should().BeTrue();
+
+        PaymentRow paymentAfterEventA = await GetSinglePaymentForCustomerAsync(customerId);
+        paymentAfterEventA.Amount.Should().Be(295m);
+        paymentAfterEventA.AmountRefunded.Should().Be(175m);
+
+        // Retrying the same event refund must be idempotent and leave Event B funds untouched.
+        Result retryRefund = await Sender.Send(new RefundPaymentsForEventCommand(eventA));
+        retryRefund.IsSuccess.Should().BeTrue();
+
+        PaymentRow paymentAfterRetry = await GetSinglePaymentForCustomerAsync(customerId);
+        paymentAfterRetry.AmountRefunded.Should().Be(175m);
+        (await CountEventRefundRowsAsync(paymentAfterRetry.Id)).Should().Be(1);
+
+        // Canceling Event B later refunds the remaining Event B portion.
+        (await Sender.Send(new CancelEventCommand(eventB))).IsSuccess.Should().BeTrue();
+        Result secondEventRefund = await Sender.Send(new RefundPaymentsForEventCommand(eventB));
+        secondEventRefund.IsSuccess.Should().BeTrue();
+
+        PaymentRow paymentAfterEventB = await GetSinglePaymentForCustomerAsync(customerId);
+        paymentAfterEventB.AmountRefunded.Should().Be(295m);
+        (await CountEventRefundRowsAsync(paymentAfterEventB.Id)).Should().Be(2);
+    }
+
+    [Fact]
+    public async Task Should_CapByRemainingBalance_WhenPaymentAlreadyHasPartialRefund()
+    {
+        Guid customerId = await Sender.CreateCustomerAsync(Guid.NewGuid());
+        var eventA = Guid.NewGuid();
+        var eventB = Guid.NewGuid();
+        var ticketTypeA = Guid.NewGuid();
+        var ticketTypeB = Guid.NewGuid();
+
+        await Sender.CreateEventWithTicketTypesAsync(eventA, (ticketTypeA, 100m, 10m));
+        await Sender.CreateEventWithTicketTypesAsync(eventB, (ticketTypeB, 200m, 10m));
+
+        (await Sender.Send(new AddItemToCartCommand(customerId, ticketTypeA, 1m))).IsSuccess.Should().BeTrue();
+        (await Sender.Send(new AddItemToCartCommand(customerId, ticketTypeB, 1m))).IsSuccess.Should().BeTrue();
+        (await Sender.Send(new CreateOrderCommand(customerId))).IsSuccess.Should().BeTrue();
+
+        PaymentRow initialPayment = await GetSinglePaymentForCustomerAsync(customerId);
+        (await Sender.Send(new RefundPaymentCommand(initialPayment.Id, 250m))).IsSuccess.Should().BeTrue();
+
+        (await Sender.Send(new CancelEventCommand(eventA))).IsSuccess.Should().BeTrue();
+        Result eventRefund = await Sender.Send(new RefundPaymentsForEventCommand(eventA));
+        eventRefund.IsSuccess.Should().BeTrue();
+
+        PaymentRow afterRefund = await GetSinglePaymentForCustomerAsync(customerId);
+        afterRefund.AmountRefunded.Should().Be(300m);
+
+        Result retry = await Sender.Send(new RefundPaymentsForEventCommand(eventA));
+        retry.IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Should_PreventDoubleRefund_WhenSameEventRefundRunsConcurrently()
+    {
+        Guid customerId = await Sender.CreateCustomerAsync(Guid.NewGuid());
+        var eventA = Guid.NewGuid();
+        var eventB = Guid.NewGuid();
+        var ticketTypeA = Guid.NewGuid();
+        var ticketTypeB = Guid.NewGuid();
+
+        await Sender.CreateEventWithTicketTypesAsync(eventA, (ticketTypeA, 100m, 10m));
+        await Sender.CreateEventWithTicketTypesAsync(eventB, (ticketTypeB, 200m, 10m));
+
+        (await Sender.Send(new AddItemToCartCommand(customerId, ticketTypeA, 1m))).IsSuccess.Should().BeTrue();
+        (await Sender.Send(new AddItemToCartCommand(customerId, ticketTypeB, 1m))).IsSuccess.Should().BeTrue();
+        (await Sender.Send(new CreateOrderCommand(customerId))).IsSuccess.Should().BeTrue();
+        (await Sender.Send(new CancelEventCommand(eventA))).IsSuccess.Should().BeTrue();
+
+        var startGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<Result>[] tasks = Enumerable.Range(0, 4)
+            .Select(_ => Task.Run(async () =>
+            {
+                using IServiceScope scope = Factory.Services.CreateScope();
+                ISender scopedSender = scope.ServiceProvider.GetRequiredService<ISender>();
+                await startGate.Task;
+                return await scopedSender.Send(new RefundPaymentsForEventCommand(eventA));
+            }))
+            .ToArray();
+
+        startGate.SetResult();
+        Result[] results = await Task.WhenAll(tasks);
+
+        results.Should().OnlyContain(r => r.IsSuccess);
+
+        PaymentRow payment = await GetSinglePaymentForCustomerAsync(customerId);
+        payment.AmountRefunded.Should().Be(100m);
+        (await CountEventRefundRowsAsync(payment.Id)).Should().Be(1);
+        (await CountPaymentRefundOutboxEventsAsync(payment.Id)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Should_RefundBothEventsAccurately_WhenTwoEventsInMixedOrderRefundConcurrently()
+    {
+        Guid customerId = await Sender.CreateCustomerAsync(Guid.NewGuid());
+        var eventA = Guid.NewGuid();
+        var eventB = Guid.NewGuid();
+        var ticketTypeA = Guid.NewGuid();
+        var ticketTypeB = Guid.NewGuid();
+
+        await Sender.CreateEventWithTicketTypesAsync(eventA, (ticketTypeA, 100m, 10m));
+        await Sender.CreateEventWithTicketTypesAsync(eventB, (ticketTypeB, 200m, 10m));
+
+        (await Sender.Send(new AddItemToCartCommand(customerId, ticketTypeA, 1m))).IsSuccess.Should().BeTrue();
+        (await Sender.Send(new AddItemToCartCommand(customerId, ticketTypeB, 1m))).IsSuccess.Should().BeTrue();
+        (await Sender.Send(new CreateOrderCommand(customerId))).IsSuccess.Should().BeTrue();
+        (await Sender.Send(new CancelEventCommand(eventA))).IsSuccess.Should().BeTrue();
+        (await Sender.Send(new CancelEventCommand(eventB))).IsSuccess.Should().BeTrue();
+
+        var startGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<Result> refundA = Task.Run(async () =>
+        {
+            using IServiceScope scope = Factory.Services.CreateScope();
+            ISender scopedSender = scope.ServiceProvider.GetRequiredService<ISender>();
+            await startGate.Task;
+            return await scopedSender.Send(new RefundPaymentsForEventCommand(eventA));
+        });
+        Task<Result> refundB = Task.Run(async () =>
+        {
+            using IServiceScope scope = Factory.Services.CreateScope();
+            ISender scopedSender = scope.ServiceProvider.GetRequiredService<ISender>();
+            await startGate.Task;
+            return await scopedSender.Send(new RefundPaymentsForEventCommand(eventB));
+        });
+
+        startGate.SetResult();
+        Result[] results = await Task.WhenAll(refundA, refundB);
+
+        results.Should().OnlyContain(r => r.IsSuccess);
+
+        PaymentRow payment = await GetSinglePaymentForCustomerAsync(customerId);
+        payment.AmountRefunded.Should().Be(300m);
+        (await CountEventRefundRowsAsync(payment.Id)).Should().Be(2);
+        (await CountPaymentRefundOutboxEventsAsync(payment.Id)).Should().Be(2);
+    }
+
+    private async Task<PaymentRow> GetSinglePaymentForCustomerAsync(Guid customerId)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        IDbConnectionFactory connectionFactory = scope.ServiceProvider.GetRequiredService<IDbConnectionFactory>();
+        await using DbConnection connection = await connectionFactory.OpenConnectionAsync();
+
+        const string sql =
+            """
+            SELECT p.id AS Id, p.amount AS Amount, p.amount_refunded AS AmountRefunded
+            FROM ticketing.payments p
+            INNER JOIN ticketing.orders o ON o.id = p.order_id
+            WHERE o.customer_id = @CustomerId
+            """;
+
+        return await connection.QuerySingleAsync<PaymentRow>(sql, new { CustomerId = customerId });
+    }
+
+    private async Task<int> CountEventRefundRowsAsync(Guid paymentId)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        IDbConnectionFactory connectionFactory = scope.ServiceProvider.GetRequiredService<IDbConnectionFactory>();
+        await using DbConnection connection = await connectionFactory.OpenConnectionAsync();
+
+        const string sql =
+            """
+            SELECT COUNT(*)
+            FROM ticketing.payment_event_refunds
+            WHERE payment_id = @PaymentId
+            """;
+
+        return await connection.ExecuteScalarAsync<int>(sql, new { PaymentId = paymentId });
+    }
+
+    private async Task<int> CountPaymentRefundOutboxEventsAsync(Guid paymentId)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        IDbConnectionFactory connectionFactory = scope.ServiceProvider.GetRequiredService<IDbConnectionFactory>();
+        await using DbConnection connection = await connectionFactory.OpenConnectionAsync();
+
+        const string sql =
+            """
+            SELECT COUNT(*)
+            FROM ticketing.outbox_messages
+            WHERE type IN (@PartialType, @FullType)
+              AND content::text LIKE @PaymentIdPattern
+            """;
+
+        return await connection.ExecuteScalarAsync<int>(
+            sql,
+            new
+            {
+                PartialType = nameof(PaymentPartiallyRefundedDomainEvent),
+                FullType = nameof(PaymentRefundedDomainEvent),
+                PaymentIdPattern = $"%{paymentId}%"
+            });
+    }
+
+    private sealed record PaymentRow(Guid Id, decimal Amount, decimal? AmountRefunded);
+}
