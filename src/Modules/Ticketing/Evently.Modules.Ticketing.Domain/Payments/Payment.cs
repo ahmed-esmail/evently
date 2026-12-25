@@ -67,7 +67,7 @@ public sealed class Payment : Entity
             return Result.Failure(PaymentErrors.AlreadyRefunded);
         }
 
-        if (alreadyRefunded + refundAmount > Amount)
+        if (refundAmount > RemainingAmount)
         {
             return Result.Failure(PaymentErrors.NotEnoughFunds);
         }
