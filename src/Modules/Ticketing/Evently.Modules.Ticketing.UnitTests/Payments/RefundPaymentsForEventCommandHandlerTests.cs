@@ -1,3 +1,4 @@
+using Evently.Common.Application.Clock;
 using Evently.Common.Application.Data;
 using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Application.Abstractions.Data;
@@ -38,7 +39,7 @@ public class RefundPaymentsForEventCommandHandlerTests : BaseTest
         _paymentRepository.GetForEventWithLockAsync(canceledEvent, Arg.Any<CancellationToken>())
             .Returns([new EventPayment(payment, 175m)]);
 
-        var handler = new RefundPaymentsForEventCommandHandler(_eventRepository, _paymentRepository, _unitOfWork);
+        var handler = new RefundPaymentsForEventCommandHandler(_eventRepository, _paymentRepository, Substitute.For<IDateTimeProvider>(), _unitOfWork);
 
         Result result = await handler.Handle(new RefundPaymentsForEventCommand(canceledEvent.Id), CancellationToken.None);
 
@@ -65,7 +66,7 @@ public class RefundPaymentsForEventCommandHandlerTests : BaseTest
         _paymentRepository.GetForEventWithLockAsync(canceledEvent, Arg.Any<CancellationToken>())
             .Returns([new EventPayment(payment, 100m)]);
 
-        var handler = new RefundPaymentsForEventCommandHandler(_eventRepository, _paymentRepository, _unitOfWork);
+        var handler = new RefundPaymentsForEventCommandHandler(_eventRepository, _paymentRepository, Substitute.For<IDateTimeProvider>(), _unitOfWork);
 
         Result firstResult = await handler.Handle(new RefundPaymentsForEventCommand(canceledEvent.Id), CancellationToken.None);
         payment.ClearDomainEvents();
@@ -87,7 +88,7 @@ public class RefundPaymentsForEventCommandHandlerTests : BaseTest
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
         var order = Order.Create(customer, DateTime.UnixEpoch);
         var payment = Payment.Create(order, Guid.NewGuid(), 300m, "USD");
-        payment.Refund(240m);
+        payment.Refund(240m, DateTime.UnixEpoch);
         payment.ClearDomainEvents();
 
         _eventRepository.GetWithShareLockAsync(canceledEvent.Id, Arg.Any<CancellationToken>())
@@ -95,7 +96,7 @@ public class RefundPaymentsForEventCommandHandlerTests : BaseTest
         _paymentRepository.GetForEventWithLockAsync(canceledEvent, Arg.Any<CancellationToken>())
             .Returns([new EventPayment(payment, 100m)]);
 
-        var handler = new RefundPaymentsForEventCommandHandler(_eventRepository, _paymentRepository, _unitOfWork);
+        var handler = new RefundPaymentsForEventCommandHandler(_eventRepository, _paymentRepository, Substitute.For<IDateTimeProvider>(), _unitOfWork);
 
         Result result = await handler.Handle(new RefundPaymentsForEventCommand(canceledEvent.Id), CancellationToken.None);
 
@@ -119,7 +120,7 @@ public class RefundPaymentsForEventCommandHandlerTests : BaseTest
         _paymentRepository.GetForEventWithLockAsync(canceledEvent, Arg.Any<CancellationToken>())
             .Returns([new EventPayment(firstPayment, 150m), new EventPayment(secondPayment, 150m)]);
 
-        var handler = new RefundPaymentsForEventCommandHandler(_eventRepository, _paymentRepository, _unitOfWork);
+        var handler = new RefundPaymentsForEventCommandHandler(_eventRepository, _paymentRepository, Substitute.For<IDateTimeProvider>(), _unitOfWork);
 
         Result result = await handler.Handle(new RefundPaymentsForEventCommand(canceledEvent.Id), CancellationToken.None);
 

@@ -1,3 +1,4 @@
+using Evently.Common.Application.Clock;
 using Evently.Common.Application.Data;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
@@ -6,7 +7,7 @@ using Evently.Modules.Ticketing.Domain.Payments;
 
 namespace Evently.Modules.Ticketing.Application.Payments.RefundPayment;
 
-internal sealed class RefundPaymentCommandHandler(IPaymentRepository paymentRepository, IUnitOfWork unitOfWork)
+internal sealed class RefundPaymentCommandHandler(IPaymentRepository paymentRepository, IDateTimeProvider clock, IUnitOfWork unitOfWork)
     : ICommandHandler<RefundPaymentCommand>
 {
     public async Task<Result> Handle(RefundPaymentCommand request, CancellationToken cancellationToken)
@@ -20,7 +21,7 @@ internal sealed class RefundPaymentCommandHandler(IPaymentRepository paymentRepo
             return Result.Failure(PaymentErrors.NotFound(request.PaymentId));
         }
 
-        Result result = payment.Refund(request.Amount);
+        Result result = payment.Refund(request.Amount, clock.UtcNow);
 
         if (result.IsFailure)
         {

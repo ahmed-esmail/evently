@@ -1,3 +1,4 @@
+using Evently.Common.Application.Clock;
 using Evently.Common.Application.Data;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
@@ -10,6 +11,7 @@ namespace Evently.Modules.Ticketing.Application.Payments.RefundPaymentsForEvent;
 internal sealed class RefundPaymentsForEventCommandHandler(
     IEventRepository eventRepository,
     IPaymentRepository paymentRepository,
+    IDateTimeProvider clock,
     IUnitOfWork unitOfWork)
     : ICommandHandler<RefundPaymentsForEventCommand>
 {
@@ -27,6 +29,8 @@ internal sealed class RefundPaymentsForEventCommandHandler(
         IReadOnlyCollection<EventPayment> eventPayments = await paymentRepository.GetForEventWithLockAsync(
             @event,
             cancellationToken);
+
+        DateTime utcNow = clock.UtcNow;
 
         foreach (IGrouping<Guid, EventPayment> orderPayments in eventPayments.GroupBy(ep => ep.Payment.OrderId))
         {
@@ -52,7 +56,7 @@ internal sealed class RefundPaymentsForEventCommandHandler(
                     continue;
                 }
 
-                Result<decimal> refundResult = eventPayment.Payment.RefundForEvent(@event.Id, remainingEventAmount);
+                Result<decimal> refundResult = eventPayment.Payment.RefundForEvent(@event.Id, remainingEventAmount, utcNow);
 
                 if (refundResult.IsFailure)
                 {
