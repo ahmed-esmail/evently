@@ -18,14 +18,14 @@ public class CreateEventTests : BaseIntegrationTest
         //Arrange
         var eventId = Guid.NewGuid();
         var ticketTypeId = Guid.NewGuid();
-        decimal quantity = Faker.Random.Decimal();
+        decimal quantity = 10m;
 
         var ticketType = new CreateEventCommand.TicketTypeRequest(
             ticketTypeId,
-        eventId,
+            eventId,
             Faker.Music.Genre(),
-            Faker.Random.Decimal(),
-            Faker.Random.String(3),
+            25m,
+            "USD",
             quantity);
 
         var command = new CreateEventCommand(
