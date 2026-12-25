@@ -43,25 +43,39 @@ public sealed class Order : Entity
         return order;
     }
 
-    public Result AddItem(TicketType ticketType, decimal quantity, decimal price, string currency)
+    public Result AddItem(TicketType ticketType, TicketQuantity quantity)
     {
-        if (quantity <= decimal.Zero || decimal.Truncate(quantity) != quantity)
+        if (Status != OrderStatus.Pending)
         {
-            return Result.Failure(OrderErrors.InvalidQuantity);
+            return Result.Failure(OrderErrors.InvalidStatus);
         }
 
-        if (!string.IsNullOrEmpty(Currency) &&
-            !string.Equals(Currency, currency, StringComparison.OrdinalIgnoreCase))
+        Result<Money> price = Money.Create(ticketType.Price, ticketType.Currency);
+        if (price.IsFailure)
+        {
+            return Result.Failure(price.Error);
+        }
+
+        Money unitPrice = price.Value;
+        if (_orderItems.Count > 0 && Currency != unitPrice.Currency)
         {
             return Result.Failure(OrderErrors.CurrencyMismatch);
         }
 
-        var orderItem = OrderItem.Create(Id, ticketType.Id, quantity, price, currency);
+        Result<Money> lineTotal = unitPrice.Multiply(quantity);
+        if (lineTotal.IsFailure)
+        {
+            return Result.Failure(lineTotal.Error);
+        }
 
-        _orderItems.Add(orderItem);
+        if (TotalPrice > decimal.MaxValue - lineTotal.Value.Amount)
+        {
+            return Result.Failure(Error.Problem("Money.Overflow", "The total amount is too large."));
+        }
 
-        TotalPrice = _orderItems.Sum(o => o.Price);
-        Currency = currency;
+        _orderItems.Add(OrderItem.Create(Id, ticketType.Id, quantity, unitPrice, lineTotal.Value));
+        TotalPrice += lineTotal.Value.Amount;
+        Currency = unitPrice.Currency;
 
         return Result.Success();
     }

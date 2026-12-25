@@ -91,18 +91,16 @@ internal sealed class CreateOrderCommandHandler(
                 return Result.Failure(OrderErrors.InvalidQuantity);
             }
 
-            Result result = ticketType.UpdateQuantity(quantity.Value);
-
-            if (result.IsFailure)
+            Result addItem = order.AddItem(ticketType, quantity.Value);
+            if (addItem.IsFailure)
             {
-                return Result.Failure(result.Error);
+                return addItem;
             }
 
-            Result addItemResult = order.AddItem(ticketType, cartItem.Quantity, ticketType.Price, ticketType.Currency);
-
-            if (addItemResult.IsFailure)
+            Result reserve = ticketType.UpdateQuantity(quantity.Value);
+            if (reserve.IsFailure)
             {
-                return addItemResult;
+                return reserve;
             }
         }
 

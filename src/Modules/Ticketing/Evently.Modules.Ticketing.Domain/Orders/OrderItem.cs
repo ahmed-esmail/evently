@@ -20,20 +20,19 @@ public sealed class OrderItem
 
     public string Currency { get; private set; }
 
-    internal static OrderItem Create(Guid orderId, Guid ticketTypeId, decimal quantity, decimal unitPrice, string currency)
+    internal static OrderItem Create(Guid orderId, Guid ticketTypeId, TicketQuantity quantity, Money unitPrice, Money lineTotal)
     {
         var orderItem = new OrderItem
         {
             Id = Guid.NewGuid(),
             OrderId = orderId,
             TicketTypeId = ticketTypeId,
-            Quantity = quantity,
-            UnitPrice = unitPrice,
-            Price = quantity * unitPrice,
-            Currency = currency
+            Quantity = quantity.Count,
+            UnitPrice = unitPrice.Amount,
+            Price = lineTotal.Amount,
+            Currency = unitPrice.Currency
         };
 
         return orderItem;
     }
-
 }

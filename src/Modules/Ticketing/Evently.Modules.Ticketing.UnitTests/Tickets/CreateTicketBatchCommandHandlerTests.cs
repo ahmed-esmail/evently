@@ -2,6 +2,7 @@ using Evently.Common.Application.Data;
 using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Application.Abstractions.Data;
 using Evently.Modules.Ticketing.Application.Tickets.CreateTicketBatch;
+using Evently.Modules.Ticketing.Domain;
 using Evently.Modules.Ticketing.Domain.Customers;
 using Evently.Modules.Ticketing.Domain.Events;
 using Evently.Modules.Ticketing.Domain.Orders;
@@ -38,8 +39,8 @@ public class CreateTicketBatchCommandHandlerTests : BaseTest
         TicketType activeTicketType = TicketType.Create(Guid.NewGuid(), activeEvent.Id, "GA", 50m, "USD", 10m).Value;
 
         var order = Order.Create(customer, DateTime.UnixEpoch);
-        order.AddItem(canceledTicketType, 2m, 100m, "USD");
-        order.AddItem(activeTicketType, 3m, 50m, "USD");
+        order.AddItem(canceledTicketType, TicketQuantity.Create(2m).Value);
+        order.AddItem(activeTicketType, TicketQuantity.Create(3m).Value);
 
         List<Ticket> insertedTickets = [];
         _orderRepository.GetWithLockAsync(order.Id, Arg.Any<CancellationToken>()).Returns(order);
@@ -79,7 +80,7 @@ public class CreateTicketBatchCommandHandlerTests : BaseTest
         TicketType canceledTicketType = TicketType.Create(Guid.NewGuid(), canceledEvent.Id, "VIP", 100m, "USD", 10m).Value;
 
         var order = Order.Create(customer, DateTime.UnixEpoch);
-        order.AddItem(canceledTicketType, 2m, 100m, "USD");
+        order.AddItem(canceledTicketType, TicketQuantity.Create(2m).Value);
         order.ClearDomainEvents();
 
         _orderRepository.GetWithLockAsync(order.Id, Arg.Any<CancellationToken>()).Returns(order);
