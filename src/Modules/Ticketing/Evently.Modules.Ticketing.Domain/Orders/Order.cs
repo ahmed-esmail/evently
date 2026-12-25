@@ -124,6 +124,22 @@ public sealed class Order : Entity
 
     public Result Expire() => Transition(OrderStatus.Pending, OrderStatus.Expired);
 
+    public Result RecordRefund(decimal totalRefunded)
+    {
+        if (Status is not (OrderStatus.Paid or OrderStatus.PartiallyRefunded))
+        {
+            return Result.Failure(OrderErrors.InvalidStatus);
+        }
+
+        if (totalRefunded <= 0 || totalRefunded > TotalPrice)
+        {
+            return Result.Failure(Error.Problem("Order.InvalidRefund", "The refund total is outside the order balance."));
+        }
+
+        Status = totalRefunded == TotalPrice ? OrderStatus.Refunded : OrderStatus.PartiallyRefunded;
+        return Result.Success();
+    }
+
     public Result<IReadOnlyCollection<Ticket>> IssueTickets(
         IReadOnlyDictionary<Guid, TicketType> activeTicketTypes,
         DateTime utcNow)

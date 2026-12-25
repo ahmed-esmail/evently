@@ -45,6 +45,7 @@ public class CreateTicketBatchCommandHandlerTests : BaseTest
 
         order.BeginPayment();
         order.MarkAsPaid(Money.Create(350m, "USD").Value);
+        order.RecordRefund(200m);
 
         List<Ticket> insertedTickets = [];
         _orderRepository.GetWithLockAsync(order.Id, Arg.Any<CancellationToken>()).Returns(order);

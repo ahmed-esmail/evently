@@ -25,6 +25,7 @@ public class OrderTests : BaseTest
         AssertDomainEventWasPublished<OrderCreatedDomainEvent>(_order).OrderId.Should().Be(_order.Id);
         _order.BeginPayment().Error.Should().Be(OrderErrors.Empty);
         _order.MarkAsPaid(Total).Error.Should().Be(OrderErrors.InvalidStatus);
+        _order.RecordRefund(1).Error.Should().Be(OrderErrors.InvalidStatus);
         Issue().Error.Should().Be(OrderErrors.InvalidStatus);
         _order.TicketsIssued.Should().BeFalse();
     }
@@ -97,6 +98,25 @@ public class OrderTests : BaseTest
         _order.TicketsIssued.Should().BeTrue();
         Issue().Error.Should().Be(OrderErrors.TicketsAlreadyIssued);
         AssertDomainEventWasPublished<OrderTicketsIssuedDomainEvent>(_order).OrderId.Should().Be(_order.Id);
+        _order.RecordRefund(100m).IsSuccess.Should().BeTrue();
+        _order.TicketsIssued.Should().BeTrue();
+        _order.Status.Should().Be(OrderStatus.Refunded);
+    }
+
+    [Fact]
+    public void FullRefund_ShouldBlockDelayedIssuanceAndFurtherRefunds()
+    {
+        Pay();
+        _order.RecordRefund(101m).IsFailure.Should().BeTrue();
+        _order.RecordRefund(0).IsFailure.Should().BeTrue();
+        _order.Status.Should().Be(OrderStatus.Paid);
+        _order.RecordRefund(25m).IsSuccess.Should().BeTrue();
+        _order.Status.Should().Be(OrderStatus.PartiallyRefunded);
+        _order.RecordRefund(100m).IsSuccess.Should().BeTrue();
+        _order.Status.Should().Be(OrderStatus.Refunded);
+        _order.RecordRefund(100m).IsFailure.Should().BeTrue();
+        Issue().Error.Should().Be(OrderErrors.InvalidStatus);
+        _order.TicketsIssued.Should().BeFalse();
     }
 
     private void Pay()
