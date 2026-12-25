@@ -95,4 +95,136 @@ public class PaymentTests : BaseTest
         payment.AmountRefunded.Should().Be(40m);
         payment.RefundedAtUtc.Should().NotBeNull();
     }
+
+    [Fact]
+    public void RefundForEvent_ShouldRefundOnlyCanceledEventAmount_WhenOrderHasMultipleEvents()
+    {
+        var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
+        var order = Order.Create(customer);
+        var payment = Payment.Create(order, Guid.NewGuid(), 300m, "USD");
+        var canceledEventId = Guid.NewGuid();
+
+        Result<decimal> result = payment.RefundForEvent(canceledEventId, 100m);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be(100m);
+        payment.AmountRefunded.Should().Be(100m);
+        payment.RemainingAmount.Should().Be(200m);
+        payment.HasEventRefund(canceledEventId).Should().BeTrue();
+        payment.EventRefunds.Should().ContainSingle(r =>
+            r.PaymentId == payment.Id &&
+            r.EventId == canceledEventId &&
+            r.Amount == 100m);
+
+        PaymentPartiallyRefundedDomainEvent domainEvent =
+            AssertDomainEventWasPublished<PaymentPartiallyRefundedDomainEvent>(payment);
+        domainEvent.RefundAmount.Should().Be(100m);
+    }
+
+    [Fact]
+    public void RefundForEvent_ShouldBeIdempotent_WhenRepeatedForSameEvent()
+    {
+        var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
+        var order = Order.Create(customer);
+        var payment = Payment.Create(order, Guid.NewGuid(), 300m, "USD");
+        var canceledEventId = Guid.NewGuid();
+
+        Result<decimal> first = payment.RefundForEvent(canceledEventId, 100m);
+        payment.ClearDomainEvents();
+
+        Result<decimal> second = payment.RefundForEvent(canceledEventId, 100m);
+
+        first.IsSuccess.Should().BeTrue();
+        first.Value.Should().Be(100m);
+        second.IsSuccess.Should().BeTrue();
+        second.Value.Should().Be(decimal.Zero);
+        payment.AmountRefunded.Should().Be(100m);
+        payment.RemainingAmount.Should().Be(200m);
+        payment.EventRefunds.Should().HaveCount(1);
+        payment.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void RefundForEvent_ShouldCapByRemainingBalance_WhenExistingPartialRefundExists()
+    {
+        var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
+        var order = Order.Create(customer);
+        var payment = Payment.Create(order, Guid.NewGuid(), 300m, "USD");
+        var eventId = Guid.NewGuid();
+
+        payment.Refund(250m);
+        payment.ClearDomainEvents();
+
+        Result<decimal> result = payment.RefundForEvent(eventId, 100m);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be(50m);
+        payment.AmountRefunded.Should().Be(300m);
+        payment.RemainingAmount.Should().Be(decimal.Zero);
+        payment.EventRefunds.Should().ContainSingle(r => r.EventId == eventId && r.Amount == 50m);
+
+        PaymentRefundedDomainEvent domainEvent = AssertDomainEventWasPublished<PaymentRefundedDomainEvent>(payment);
+        domainEvent.RefundAmount.Should().Be(50m);
+    }
+
+    [Fact]
+    public void RefundForEvent_ShouldReturnZero_WhenPaymentIsAlreadyFullyRefunded()
+    {
+        var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
+        var order = Order.Create(customer);
+        var payment = Payment.Create(order, Guid.NewGuid(), 100m, "USD");
+        var eventId = Guid.NewGuid();
+
+        payment.Refund(100m);
+        payment.ClearDomainEvents();
+
+        Result<decimal> result = payment.RefundForEvent(eventId, 100m);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be(decimal.Zero);
+        payment.AmountRefunded.Should().Be(100m);
+        payment.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void RefundForEvent_ShouldRefundEachEventSeparately_WhenBothEventsAreCanceled()
+    {
+        var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
+        var order = Order.Create(customer);
+        var payment = Payment.Create(order, Guid.NewGuid(), 300m, "USD");
+        var firstEventId = Guid.NewGuid();
+        var secondEventId = Guid.NewGuid();
+
+        Result<decimal> first = payment.RefundForEvent(firstEventId, 100m);
+        Result<decimal> second = payment.RefundForEvent(secondEventId, 200m);
+
+        first.IsSuccess.Should().BeTrue();
+        first.Value.Should().Be(100m);
+        second.IsSuccess.Should().BeTrue();
+        second.Value.Should().Be(200m);
+        payment.AmountRefunded.Should().Be(300m);
+        payment.RemainingAmount.Should().Be(decimal.Zero);
+        payment.EventRefunds.Should().HaveCount(2);
+        AssertDomainEventWasPublished<PaymentPartiallyRefundedDomainEvent>(payment).RefundAmount.Should().Be(100m);
+        AssertDomainEventWasPublished<PaymentRefundedDomainEvent>(payment).RefundAmount.Should().Be(200m);
+    }
+
+    [Fact]
+    public void Refund_ShouldTreatNullAmountRefundedAsZero_WhenLegacyRowHasNullAmountRefunded()
+    {
+        var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
+        var order = Order.Create(customer);
+        var payment = Payment.Create(order, Guid.NewGuid(), 100m, "USD");
+
+        typeof(Payment)
+            .GetProperty(nameof(Payment.AmountRefunded))!
+            .SetValue(payment, null);
+
+        Result<decimal> result = payment.RefundForEvent(Guid.NewGuid(), 60m);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be(60m);
+        payment.AmountRefunded.Should().Be(60m);
+        payment.RemainingAmount.Should().Be(40m);
+    }
 }
