@@ -1,4 +1,4 @@
-﻿using System.Data.Common;
+using Evently.Common.Application.Data;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Application.Abstractions.Data;
@@ -22,7 +22,7 @@ internal sealed class CreateOrderCommandHandler(
 {
     public async Task<Result> Handle(CreateOrderCommand request, CancellationToken cancellationToken)
     {
-        await using DbTransaction transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+        await using IUnitOfWorkTransaction transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
 
         Customer? customer = await customerRepository.GetAsync(request.CustomerId, cancellationToken);
 
