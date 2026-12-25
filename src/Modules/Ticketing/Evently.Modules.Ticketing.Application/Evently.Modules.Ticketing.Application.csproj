@@ -10,4 +10,8 @@
     <Folder Include="Customers\UpdateCustomer\" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Evently.Modules.Ticketing.UnitTests" />
+  </ItemGroup>
+
 </Project>
