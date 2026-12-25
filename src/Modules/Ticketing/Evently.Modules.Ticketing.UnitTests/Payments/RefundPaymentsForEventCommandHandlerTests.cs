@@ -3,6 +3,7 @@ using Evently.Common.Application.Data;
 using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Application.Abstractions.Data;
 using Evently.Modules.Ticketing.Application.Payments.RefundPaymentsForEvent;
+using Evently.Modules.Ticketing.Domain;
 using Evently.Modules.Ticketing.Domain.Customers;
 using Evently.Modules.Ticketing.Domain.Events;
 using Evently.Modules.Ticketing.Domain.Orders;
@@ -32,7 +33,7 @@ public class RefundPaymentsForEventCommandHandlerTests : BaseTest
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
         var order = Order.Create(customer, DateTime.UnixEpoch);
         // Mixed-event order: Event A had two lines totaling 175 (2x50 + 1x75), Event B had 120 -> total payment 295.
-        var payment = Payment.Create(order, Guid.NewGuid(), 295m, "USD");
+        var payment = Payment.Create(order, new PaymentTransactionId(Guid.NewGuid()), Money.Create(295m, "USD").Value, DateTime.UnixEpoch);
 
         _eventRepository.GetWithShareLockAsync(canceledEvent.Id, Arg.Any<CancellationToken>())
             .Returns(canceledEvent);
@@ -59,7 +60,7 @@ public class RefundPaymentsForEventCommandHandlerTests : BaseTest
         var canceledEvent = Event.Create(Guid.NewGuid(), "Event A", "Desc", "Loc", DateTime.UtcNow.AddDays(1), null);
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
         var order = Order.Create(customer, DateTime.UnixEpoch);
-        var payment = Payment.Create(order, Guid.NewGuid(), 300m, "USD");
+        var payment = Payment.Create(order, new PaymentTransactionId(Guid.NewGuid()), Money.Create(300m, "USD").Value, DateTime.UnixEpoch);
 
         _eventRepository.GetWithShareLockAsync(canceledEvent.Id, Arg.Any<CancellationToken>())
             .Returns(canceledEvent);
@@ -87,7 +88,7 @@ public class RefundPaymentsForEventCommandHandlerTests : BaseTest
         var canceledEvent = Event.Create(Guid.NewGuid(), "Event A", "Desc", "Loc", DateTime.UtcNow.AddDays(1), null);
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
         var order = Order.Create(customer, DateTime.UnixEpoch);
-        var payment = Payment.Create(order, Guid.NewGuid(), 300m, "USD");
+        var payment = Payment.Create(order, new PaymentTransactionId(Guid.NewGuid()), Money.Create(300m, "USD").Value, DateTime.UnixEpoch);
         payment.Refund(240m, DateTime.UnixEpoch);
         payment.ClearDomainEvents();
 
@@ -112,8 +113,8 @@ public class RefundPaymentsForEventCommandHandlerTests : BaseTest
         var canceledEvent = Event.Create(Guid.NewGuid(), "Event A", "Desc", "Loc", DateTime.UtcNow.AddDays(1), null);
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
         var order = Order.Create(customer, DateTime.UnixEpoch);
-        var firstPayment = Payment.Create(order, Guid.NewGuid(), 100m, "USD");
-        var secondPayment = Payment.Create(order, Guid.NewGuid(), 100m, "USD");
+        var firstPayment = Payment.Create(order, new PaymentTransactionId(Guid.NewGuid()), Money.Create(100m, "USD").Value, DateTime.UnixEpoch);
+        var secondPayment = Payment.Create(order, new PaymentTransactionId(Guid.NewGuid()), Money.Create(100m, "USD").Value, DateTime.UnixEpoch);
 
         _eventRepository.GetWithShareLockAsync(canceledEvent.Id, Arg.Any<CancellationToken>())
             .Returns(canceledEvent);

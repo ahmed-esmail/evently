@@ -31,16 +31,16 @@ public sealed class Payment : Entity
 
     public decimal RemainingAmount => Math.Max(decimal.Zero, Amount - (AmountRefunded ?? decimal.Zero));
 
-    public static Payment Create(Order order, Guid transactionId, decimal amount, string currency)
+    public static Payment Create(Order order, PaymentTransactionId transactionId, Money amount, DateTime utcNow)
     {
         var payment = new Payment
         {
             Id = Guid.NewGuid(),
             OrderId = order.Id,
-            TransactionId = transactionId,
-            Amount = amount,
-            Currency = currency,
-            CreatedAtUtc = DateTime.UtcNow
+            TransactionId = transactionId.Value,
+            Amount = amount.Amount,
+            Currency = amount.Currency,
+            CreatedAtUtc = utcNow
         };
 
         payment.Raise(new PaymentCreatedDomainEvent(payment.Id));

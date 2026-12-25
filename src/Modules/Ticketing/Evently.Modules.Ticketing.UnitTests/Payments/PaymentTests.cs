@@ -1,4 +1,5 @@
 ﻿using Evently.Common.Domain;
+using Evently.Modules.Ticketing.Domain;
 using Evently.Modules.Ticketing.Domain.Customers;
 using Evently.Modules.Ticketing.Domain.Orders;
 using Evently.Modules.Ticketing.Domain.Payments;
@@ -22,11 +23,7 @@ public class PaymentTests : BaseTest
         var order = Order.Create(customer, DateTime.UnixEpoch);
 
         //Act
-        Result<Payment> result = Payment.Create(
-            order,
-            Guid.NewGuid(),
-            Faker.Random.Decimal(),
-            Faker.Random.String(3));
+        Result<Payment> result = Payment.Create(order, new PaymentTransactionId(Guid.NewGuid()), Money.Create(100m, "USD").Value, DateTime.UnixEpoch);
 
         //Assert
         PaymentCreatedDomainEvent domainEvent =
@@ -39,7 +36,7 @@ public class PaymentTests : BaseTest
     public void Refund_ShouldReturnFailure_WhenAlreadyRefunded()
     {
         //Arrange
-        decimal amount = Faker.Random.Decimal();
+        decimal amount = 100m;
 
         var customer = Customer.Create(
             Guid.NewGuid(),
@@ -49,11 +46,7 @@ public class PaymentTests : BaseTest
 
         var order = Order.Create(customer, DateTime.UnixEpoch);
 
-        Result<Payment> paymentResult = Payment.Create(
-            order,
-            Guid.NewGuid(),
-            amount,
-            Faker.Random.String(3));
+        Result<Payment> paymentResult = Payment.Create(order, new PaymentTransactionId(Guid.NewGuid()), Money.Create(amount, "USD").Value, DateTime.UnixEpoch);
 
         Payment payment = paymentResult.Value;
 
@@ -73,7 +66,7 @@ public class PaymentTests : BaseTest
     {
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
         var order = Order.Create(customer, DateTime.UnixEpoch);
-        var payment = Payment.Create(order, Guid.NewGuid(), 100m, "USD");
+        var payment = Payment.Create(order, new PaymentTransactionId(Guid.NewGuid()), Money.Create(100m, "USD").Value, DateTime.UnixEpoch);
 
         Result result = payment.Refund(invalidAmount, DateTime.UnixEpoch);
 
@@ -87,7 +80,7 @@ public class PaymentTests : BaseTest
     {
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
         var order = Order.Create(customer, DateTime.UnixEpoch);
-        var payment = Payment.Create(order, Guid.NewGuid(), 100m, "USD");
+        var payment = Payment.Create(order, new PaymentTransactionId(Guid.NewGuid()), Money.Create(100m, "USD").Value, DateTime.UnixEpoch);
 
         Result result = payment.Refund(40m, DateTime.UnixEpoch);
 
@@ -101,7 +94,7 @@ public class PaymentTests : BaseTest
     {
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
         var order = Order.Create(customer, DateTime.UnixEpoch);
-        var payment = Payment.Create(order, Guid.NewGuid(), 300m, "USD");
+        var payment = Payment.Create(order, new PaymentTransactionId(Guid.NewGuid()), Money.Create(300m, "USD").Value, DateTime.UnixEpoch);
         var canceledEventId = Guid.NewGuid();
 
         Result<decimal> result = payment.RefundForEvent(canceledEventId, 100m, DateTime.UnixEpoch);
@@ -126,7 +119,7 @@ public class PaymentTests : BaseTest
     {
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
         var order = Order.Create(customer, DateTime.UnixEpoch);
-        var payment = Payment.Create(order, Guid.NewGuid(), 300m, "USD");
+        var payment = Payment.Create(order, new PaymentTransactionId(Guid.NewGuid()), Money.Create(300m, "USD").Value, DateTime.UnixEpoch);
         var canceledEventId = Guid.NewGuid();
 
         Result<decimal> first = payment.RefundForEvent(canceledEventId, 100m, DateTime.UnixEpoch);
@@ -149,7 +142,7 @@ public class PaymentTests : BaseTest
     {
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
         var order = Order.Create(customer, DateTime.UnixEpoch);
-        var payment = Payment.Create(order, Guid.NewGuid(), 300m, "USD");
+        var payment = Payment.Create(order, new PaymentTransactionId(Guid.NewGuid()), Money.Create(300m, "USD").Value, DateTime.UnixEpoch);
         var eventId = Guid.NewGuid();
 
         payment.Refund(250m, DateTime.UnixEpoch);
@@ -172,7 +165,7 @@ public class PaymentTests : BaseTest
     {
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
         var order = Order.Create(customer, DateTime.UnixEpoch);
-        var payment = Payment.Create(order, Guid.NewGuid(), 100m, "USD");
+        var payment = Payment.Create(order, new PaymentTransactionId(Guid.NewGuid()), Money.Create(100m, "USD").Value, DateTime.UnixEpoch);
         var eventId = Guid.NewGuid();
 
         payment.Refund(100m, DateTime.UnixEpoch);
@@ -191,7 +184,7 @@ public class PaymentTests : BaseTest
     {
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
         var order = Order.Create(customer, DateTime.UnixEpoch);
-        var payment = Payment.Create(order, Guid.NewGuid(), 300m, "USD");
+        var payment = Payment.Create(order, new PaymentTransactionId(Guid.NewGuid()), Money.Create(300m, "USD").Value, DateTime.UnixEpoch);
         var firstEventId = Guid.NewGuid();
         var secondEventId = Guid.NewGuid();
 
@@ -214,7 +207,7 @@ public class PaymentTests : BaseTest
     {
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
         var order = Order.Create(customer, DateTime.UnixEpoch);
-        var payment = Payment.Create(order, Guid.NewGuid(), 100m, "USD");
+        var payment = Payment.Create(order, new PaymentTransactionId(Guid.NewGuid()), Money.Create(100m, "USD").Value, DateTime.UnixEpoch);
 
         typeof(Payment)
             .GetProperty(nameof(Payment.AmountRefunded))!

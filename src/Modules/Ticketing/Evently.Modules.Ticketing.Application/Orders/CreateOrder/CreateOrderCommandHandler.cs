@@ -109,13 +109,19 @@ internal sealed class CreateOrderCommandHandler(
         // We're faking a payment gateway request here...
         PaymentResponse paymentResponse = await paymentService.ChargeAsync(order.TotalPrice, order.Currency);
 
+        Result<Money> charged = Money.Create(paymentResponse.Amount, paymentResponse.Currency);
+        if (charged.IsFailure)
+        {
+            return Result.Failure(charged.Error);
+        }
+
         order.MarkAsPaid();
 
         var payment = Payment.Create(
             order,
-            paymentResponse.TransactionId,
-            paymentResponse.Amount,
-            paymentResponse.Currency);
+            new PaymentTransactionId(paymentResponse.TransactionId),
+            charged.Value,
+            clock.UtcNow);
 
         paymentRepository.Insert(payment);
 
