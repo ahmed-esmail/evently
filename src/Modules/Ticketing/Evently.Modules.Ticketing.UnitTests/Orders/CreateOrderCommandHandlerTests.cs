@@ -81,8 +81,13 @@ public class CreateOrderCommandHandlerTests : BaseTest
         await _transaction.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
     }
 
-    [Fact]
-    public async Task Handle_ShouldCreateOrder_WhenAllEventsInCartAreActive()
+    [Theory]
+    [InlineData(100, "USD", true, true)]
+    [InlineData(90, "USD", true, false)]
+    [InlineData(100, "EUR", true, false)]
+    [InlineData(100, "USD", false, false)]
+    public async Task Handle_ShouldCommitOnlyMatchingGatewayCharges(
+        decimal amount, string currency, bool hasTransaction, bool shouldCommit)
     {
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
         var activeEvent = Event.Create(Guid.NewGuid(), "Active Event", "Desc", "Loc", DateTime.UtcNow.AddDays(2), null);
@@ -99,8 +104,8 @@ public class CreateOrderCommandHandlerTests : BaseTest
             .Returns([activeEvent]);
         _ticketTypeRepository.GetWithLockAsync(ticketType.Id, Arg.Any<CancellationToken>()).Returns(ticketType);
         Money total = Money.Create(100m, "USD").Value;
-        var transactionId = new PaymentTransactionId(Guid.NewGuid());
-        _paymentService.ChargeAsync(total).Returns(new PaymentResponse(transactionId, total));
+        var transactionId = new PaymentTransactionId(hasTransaction ? Guid.NewGuid() : Guid.Empty);
+        _paymentService.ChargeAsync(total).Returns(new PaymentResponse(transactionId, Money.Create(amount, currency).Value));
 
         var cartService = new CartService(_cacheService);
         var handler = new CreateOrderCommandHandler(
@@ -115,6 +120,16 @@ public class CreateOrderCommandHandlerTests : BaseTest
             _unitOfWork);
 
         Result result = await handler.Handle(new CreateOrderCommand(customer.Id), CancellationToken.None);
+
+        if (!shouldCommit)
+        {
+            result.Error.Should().Be(hasTransaction ? OrderErrors.PaymentMismatch : PaymentErrors.MissingTransaction);
+            _orderRepository.DidNotReceive().Insert(Arg.Any<Order>());
+            _paymentRepository.DidNotReceive().Insert(Arg.Any<Payment>());
+            await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+            await _transaction.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
+            return;
+        }
 
         result.IsSuccess.Should().BeTrue();
         ticketType.AvailableQuantity.Should().Be(8m);
