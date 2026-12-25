@@ -54,15 +54,22 @@ public sealed class TicketType : Entity
     public static bool IsValidCapacity(decimal quantity) =>
         quantity is > 0 and <= int.MaxValue && decimal.Truncate(quantity) == quantity;
 
-    public void UpdatePrice(decimal price)
+    public Result UpdatePrice(decimal price)
     {
+        if (price <= 0)
+        {
+            return Result.Failure(TicketTypeErrors.InvalidPrice);
+        }
+
         if (Price == price)
         {
-            return;
+            return Result.Success();
         }
 
         Price = price;
 
         Raise(new TicketTypePriceChangedDomainEvent(Id, Price));
+
+        return Result.Success();
     }
 }
