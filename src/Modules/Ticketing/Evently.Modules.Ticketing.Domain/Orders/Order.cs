@@ -1,6 +1,7 @@
 ﻿using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Domain.Customers;
 using Evently.Modules.Ticketing.Domain.Events;
+using Evently.Modules.Ticketing.Domain.Tickets;
 
 namespace Evently.Modules.Ticketing.Domain.Orders;
 
@@ -123,18 +124,52 @@ public sealed class Order : Entity
 
     public Result Expire() => Transition(OrderStatus.Pending, OrderStatus.Expired);
 
-    public Result IssueTickets()
+    public Result<IReadOnlyCollection<Ticket>> IssueTickets(
+        IReadOnlyDictionary<Guid, TicketType> activeTicketTypes,
+        DateTime utcNow)
     {
         if (TicketsIssued)
         {
-            return Result.Failure(OrderErrors.TicketsAlreadyIssues);
+            return Result.Failure<IReadOnlyCollection<Ticket>>(OrderErrors.TicketsAlreadyIssued);
         }
 
-        TicketsIssued = true;
+        if (Status is not (OrderStatus.Paid or OrderStatus.PartiallyRefunded))
+        {
+            return Result.Failure<IReadOnlyCollection<Ticket>>(OrderErrors.InvalidStatus);
+        }
 
-        Raise(new OrderTicketsIssuedDomainEvent(Id));
+        List<Ticket> tickets = [];
+        foreach (OrderItem item in _orderItems)
+        {
+            if (!activeTicketTypes.TryGetValue(item.TicketTypeId, out TicketType? ticketType))
+            {
+                continue;
+            }
 
-        return Result.Success();
+            if (ticketType.Id != item.TicketTypeId)
+            {
+                return Result.Failure<IReadOnlyCollection<Ticket>>(TicketTypeErrors.NotFound(item.TicketTypeId));
+            }
+
+            Result<TicketQuantity> quantity = TicketQuantity.Create(item.Quantity);
+            if (quantity.IsFailure)
+            {
+                return Result.Failure<IReadOnlyCollection<Ticket>>(OrderErrors.InvalidQuantity);
+            }
+
+            for (int i = 0; i < quantity.Value.Count; i++)
+            {
+                tickets.Add(Ticket.Create(this, ticketType, utcNow));
+            }
+        }
+
+        if (tickets.Count > 0)
+        {
+            TicketsIssued = true;
+            Raise(new OrderTicketsIssuedDomainEvent(Id));
+        }
+
+        return tickets;
     }
 
     private Result Transition(OrderStatus expected, OrderStatus next)

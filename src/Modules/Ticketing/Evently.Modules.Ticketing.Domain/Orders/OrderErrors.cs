@@ -16,7 +16,7 @@ public static class OrderErrors
     public static readonly Error PaymentMismatch = Error.Problem(
         "Order.PaymentMismatch", "The charged amount and currency must match the order total.");
 
-    public static readonly Error TicketsAlreadyIssues = Error.Problem(
+    public static readonly Error TicketsAlreadyIssued = Error.Problem(
         "Order.TicketsAlreadyIssued",
         "The tickets for this order were already issued");
 

@@ -3,6 +3,7 @@ using Evently.Modules.Ticketing.Domain;
 using Evently.Modules.Ticketing.Domain.Customers;
 using Evently.Modules.Ticketing.Domain.Events;
 using Evently.Modules.Ticketing.Domain.Orders;
+using Evently.Modules.Ticketing.Domain.Tickets;
 using Evently.Modules.Ticketing.UnitTests.Abstractions;
 using FluentAssertions;
 
@@ -24,6 +25,7 @@ public class OrderTests : BaseTest
         AssertDomainEventWasPublished<OrderCreatedDomainEvent>(_order).OrderId.Should().Be(_order.Id);
         _order.BeginPayment().Error.Should().Be(OrderErrors.Empty);
         _order.MarkAsPaid(Total).Error.Should().Be(OrderErrors.InvalidStatus);
+        Issue().Error.Should().Be(OrderErrors.InvalidStatus);
         _order.TicketsIssued.Should().BeFalse();
     }
 
@@ -47,6 +49,7 @@ public class OrderTests : BaseTest
         _order.MarkAsPaid(Money.Create(50m, "USD").Value).Error.Should().Be(OrderErrors.PaymentMismatch);
         _order.MarkAsPaid(Money.Create(100m, "EUR").Value).Error.Should().Be(OrderErrors.PaymentMismatch);
         _order.Status.Should().Be(OrderStatus.PaymentPending);
+        Issue().Error.Should().Be(OrderErrors.InvalidStatus);
         _order.MarkAsPaid(Total).IsSuccess.Should().BeTrue();
         _order.Status.Should().Be(OrderStatus.Paid);
         _order.MarkAsPaid(Total).Error.Should().Be(OrderErrors.InvalidStatus);
@@ -80,7 +83,29 @@ public class OrderTests : BaseTest
         _order.AddItem(_type, Two).IsFailure.Should().BeTrue();
         _order.BeginPayment().IsFailure.Should().BeTrue();
         _order.MarkAsPaid(Total).IsFailure.Should().BeTrue();
+        Issue().IsFailure.Should().BeTrue();
         _order.Status.Should().Be(status);
         _order.DomainEvents.Should().BeEmpty();
     }
+
+    [Fact]
+    public void IssueTickets_ShouldCreateExactlyThePaidQuantityOnce()
+    {
+        Pay();
+        IReadOnlyCollection<Ticket> tickets = Issue().Value;
+        tickets.Should().HaveCount(2).And.OnlyContain(ticket => ticket.CreatedAtUtc == Now && ticket.OrderId == _order.Id);
+        _order.TicketsIssued.Should().BeTrue();
+        Issue().Error.Should().Be(OrderErrors.TicketsAlreadyIssued);
+        AssertDomainEventWasPublished<OrderTicketsIssuedDomainEvent>(_order).OrderId.Should().Be(_order.Id);
+    }
+
+    private void Pay()
+    {
+        _order.AddItem(_type, Two);
+        _order.BeginPayment();
+        _order.MarkAsPaid(Total);
+    }
+
+    private Result<IReadOnlyCollection<Ticket>> Issue() =>
+        _order.IssueTickets(new Dictionary<Guid, TicketType> { [_type.Id] = _type }, Now);
 }
