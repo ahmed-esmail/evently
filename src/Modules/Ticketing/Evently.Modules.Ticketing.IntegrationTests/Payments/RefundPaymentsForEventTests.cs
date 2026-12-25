@@ -147,6 +147,7 @@ public class RefundPaymentsForEventTests : BaseIntegrationTest
 
         PaymentRow payment = await GetSinglePaymentForCustomerAsync(customerId);
         payment.AmountRefunded.Should().Be(100m);
+        payment.Status.Should().Be(OrderStatus.PartiallyRefunded);
         (await CountEventRefundRowsAsync(payment.Id)).Should().Be(1);
         (await CountPaymentRefundOutboxEventsAsync(payment.Id)).Should().Be(1);
     }
@@ -192,6 +193,7 @@ public class RefundPaymentsForEventTests : BaseIntegrationTest
 
         PaymentRow payment = await GetSinglePaymentForCustomerAsync(customerId);
         payment.AmountRefunded.Should().Be(300m);
+        payment.Status.Should().Be(OrderStatus.Refunded);
         (await CountEventRefundRowsAsync(payment.Id)).Should().Be(2);
         (await CountPaymentRefundOutboxEventsAsync(payment.Id)).Should().Be(2);
     }
