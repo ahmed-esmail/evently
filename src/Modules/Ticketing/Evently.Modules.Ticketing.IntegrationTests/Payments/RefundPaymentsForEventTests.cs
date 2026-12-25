@@ -225,6 +225,56 @@ public class RefundPaymentsForEventTests : BaseIntegrationTest
         count.Should().Be(0);
     }
 
+    [Fact]
+    public async Task ConcurrentManualRefundsOnSplitPayments_ShouldFullyRefundOrder()
+    {
+        Guid customerId = await Sender.CreateCustomerAsync(Guid.NewGuid());
+        var ticketTypeId = Guid.NewGuid();
+        await Sender.CreateEventWithTicketTypesAsync(Guid.NewGuid(), (ticketTypeId, 100m, 10m));
+        (await Sender.Send(new AddItemToCartCommand(customerId, ticketTypeId, 1m))).IsSuccess.Should().BeTrue();
+        (await Sender.Send(new CreateOrderCommand(customerId))).IsSuccess.Should().BeTrue();
+
+        PaymentRow payment = await GetSinglePaymentForCustomerAsync(customerId);
+        using IServiceScope scope = Factory.Services.CreateScope();
+        IDbConnectionFactory factory = scope.ServiceProvider.GetRequiredService<IDbConnectionFactory>();
+        await using DbConnection connection = await factory.OpenConnectionAsync();
+        var secondId = Guid.NewGuid();
+        const string splitPayment =
+            """
+            WITH first_payment AS (
+                UPDATE ticketing.payments SET amount = 50 WHERE id = @Id
+                RETURNING order_id, currency, created_at_utc
+            )
+            INSERT INTO ticketing.payments (id, order_id, transaction_id, amount, currency, created_at_utc)
+            SELECT @SecondId, order_id, @TransactionId, 50, currency, created_at_utc FROM first_payment
+            RETURNING order_id
+            """;
+        Guid orderId = await connection.QuerySingleAsync<Guid>(
+            splitPayment, new { payment.Id, SecondId = secondId, TransactionId = Guid.NewGuid() });
+
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task<Result> RefundAsync(Guid id)
+        {
+            using IServiceScope refundScope = Factory.Services.CreateScope();
+            ISender sender = refundScope.ServiceProvider.GetRequiredService<ISender>();
+            await gate.Task;
+            return await sender.Send(new RefundPaymentCommand(id, 50m));
+        }
+
+        Task<Result> first = RefundAsync(payment.Id);
+        Task<Result> second = RefundAsync(secondId);
+        gate.SetResult();
+        Result[] results = await Task.WhenAll(first, second);
+
+        results.Should().OnlyContain(result => result.IsSuccess);
+        OrderStatus status = await connection.QuerySingleAsync<OrderStatus>(
+            "SELECT status FROM ticketing.orders WHERE id = @OrderId", new { OrderId = orderId });
+        status.Should().Be(OrderStatus.Refunded);
+        decimal refunded = await connection.QuerySingleAsync<decimal>(
+            "SELECT SUM(amount_refunded) FROM ticketing.payments WHERE order_id = @OrderId", new { OrderId = orderId });
+        refunded.Should().Be(100m);
+    }
+
     private async Task<PaymentRow> GetSinglePaymentForCustomerAsync(Guid customerId)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
