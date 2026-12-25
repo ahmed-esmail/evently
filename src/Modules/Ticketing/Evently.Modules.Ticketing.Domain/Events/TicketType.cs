@@ -44,9 +44,17 @@ public sealed class TicketType : Entity
         return ticketType;
     }
 
-    public void UpdatePrice(decimal price)
+    public Result UpdatePrice(decimal price)
     {
-        Price = price;
+        Result<Money> unitPrice = Money.Create(price, Currency);
+        if (unitPrice.IsFailure)
+        {
+            return Result.Failure(unitPrice.Error);
+        }
+
+        Price = unitPrice.Value.Amount;
+
+        return Result.Success();
     }
 
     public Result UpdateQuantity(decimal quantity)
