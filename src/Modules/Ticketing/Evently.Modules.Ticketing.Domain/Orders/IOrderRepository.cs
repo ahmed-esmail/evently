@@ -6,5 +6,9 @@ public interface IOrderRepository
 
     Task<Order?> GetWithLockAsync(Guid id, CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyDictionary<Guid, Order>> GetByIdsWithLockAsync(
+        Guid[] ids,
+        CancellationToken cancellationToken = default);
+
     void Insert(Order order);
 }

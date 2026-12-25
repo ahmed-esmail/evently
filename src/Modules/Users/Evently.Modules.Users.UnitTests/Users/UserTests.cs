@@ -6,12 +6,30 @@ namespace Evently.Modules.Users.UnitTests.Users;
 
 public class UserTests : BaseTest
 {
+    [Theory]
+    [InlineData("")]
+    [InlineData("not-an-address")]
+    [InlineData("Display Name <user@example.com>")]
+    [InlineData("one@example.com,two@example.com")]
+    public void Email_ShouldRejectInvalidOrMultipleAddresses(string address)
+    {
+        Email.Create(address).Error.Should().Be(UserErrors.InvalidEmail);
+    }
+
+    [Fact]
+    public void Email_ShouldPreserveTheAddressUsedForRegistration()
+    {
+        const string address = "Test+Events@example.com";
+        Email email = Email.Create(address).Value;
+        User.Create(email, "A", "B", "identity").Email.Should().Be(address);
+    }
+
     [Fact]
     public void Create_ShouldReturnUser()
     {
         // Act
         var user = User.Create(
-            Faker.Internet.Email(),
+            Email.Create(Faker.Internet.Email()).Value,
             Faker.Name.FirstName(),
             Faker.Name.LastName(),
             Guid.NewGuid().ToString());
@@ -25,7 +43,7 @@ public class UserTests : BaseTest
     {
         // Act
         var user = User.Create(
-            Faker.Internet.Email(),
+            Email.Create(Faker.Internet.Email()).Value,
             Faker.Name.FirstName(),
             Faker.Name.LastName(),
             Guid.NewGuid().ToString());
@@ -39,7 +57,7 @@ public class UserTests : BaseTest
     {
         // Act
         var user = User.Create(
-            Faker.Internet.Email(),
+            Email.Create(Faker.Internet.Email()).Value,
             Faker.Name.FirstName(),
             Faker.Name.LastName(),
             Guid.NewGuid().ToString());
@@ -56,7 +74,7 @@ public class UserTests : BaseTest
     {
         // Arrange
         var user = User.Create(
-            Faker.Internet.Email(),
+            Email.Create(Faker.Internet.Email()).Value,
             Faker.Name.FirstName(),
             Faker.Name.LastName(),
             Guid.NewGuid().ToString());
@@ -78,7 +96,7 @@ public class UserTests : BaseTest
     {
         // Arrange
         var user = User.Create(
-            Faker.Internet.Email(),
+            Email.Create(Faker.Internet.Email()).Value,
             Faker.Name.FirstName(),
             Faker.Name.LastName(),
             Guid.NewGuid().ToString());

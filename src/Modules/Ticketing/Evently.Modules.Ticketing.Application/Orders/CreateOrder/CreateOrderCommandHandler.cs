@@ -1,9 +1,11 @@
+using Evently.Common.Application.Clock;
 using Evently.Common.Application.Data;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Application.Abstractions.Data;
 using Evently.Modules.Ticketing.Application.Abstractions.Payments;
 using Evently.Modules.Ticketing.Application.Carts;
+using Evently.Modules.Ticketing.Domain;
 using Evently.Modules.Ticketing.Domain.Customers;
 using Evently.Modules.Ticketing.Domain.Events;
 using Evently.Modules.Ticketing.Domain.Orders;
@@ -19,6 +21,7 @@ internal sealed class CreateOrderCommandHandler(
     IPaymentRepository paymentRepository,
     IPaymentService paymentService,
     CartService cartService,
+    IDateTimeProvider clock,
     IUnitOfWork unitOfWork) : ICommandHandler<CreateOrderCommand>
 {
     public async Task<Result> Handle(CreateOrderCommand request, CancellationToken cancellationToken)
@@ -32,7 +35,7 @@ internal sealed class CreateOrderCommandHandler(
             return Result.Failure(CustomerErrors.NotFound(request.CustomerId));
         }
 
-        var order = Order.Create(customer);
+        var order = Order.Create(customer, clock.UtcNow);
 
         Cart cart = await cartService.GetAsync(customer.Id, cancellationToken);
 
@@ -82,34 +85,45 @@ internal sealed class CreateOrderCommandHandler(
                 return Result.Failure(EventErrors.Canceled(@event.Id));
             }
 
-            Result result = ticketType.UpdateQuantity(cartItem.Quantity);
-
-            if (result.IsFailure)
+            Result<TicketQuantity> quantity = TicketQuantity.Create(cartItem.Quantity);
+            if (quantity.IsFailure)
             {
-                return Result.Failure(result.Error);
+                return Result.Failure(OrderErrors.InvalidQuantity);
             }
 
-            Result addItemResult = order.AddItem(ticketType, cartItem.Quantity, ticketType.Price, ticketType.Currency);
-
-            if (addItemResult.IsFailure)
+            Result addItem = order.AddItem(ticketType, quantity.Value);
+            if (addItem.IsFailure)
             {
-                return addItemResult;
+                return addItem;
+            }
+
+            Result reserve = ticketType.UpdateQuantity(quantity.Value);
+            if (reserve.IsFailure)
+            {
+                return reserve;
             }
         }
 
+        Result<Money> total = order.BeginPayment();
+        if (total.IsFailure)
+        {
+            return Result.Failure(total.Error);
+        }
+
+        PaymentResponse response = await paymentService.ChargeAsync(total.Value);
+        if (response.TransactionId.Value == Guid.Empty)
+        {
+            return Result.Failure(PaymentErrors.MissingTransaction);
+        }
+
+        Result paid = order.MarkAsPaid(response.Charged);
+        if (paid.IsFailure)
+        {
+            return paid;
+        }
+
+        var payment = Payment.Create(order, response.TransactionId, response.Charged, clock.UtcNow);
         orderRepository.Insert(order);
-
-        // We're faking a payment gateway request here...
-        PaymentResponse paymentResponse = await paymentService.ChargeAsync(order.TotalPrice, order.Currency);
-
-        order.MarkAsPaid();
-
-        var payment = Payment.Create(
-            order,
-            paymentResponse.TransactionId,
-            paymentResponse.Amount,
-            paymentResponse.Currency);
-
         paymentRepository.Insert(payment);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);

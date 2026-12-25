@@ -7,6 +7,9 @@ public static class PaymentErrors
     public static Error NotFound(Guid paymentId) =>
         Error.NotFound("Payments.NotFound", $"The payment with the identifier {paymentId} was not found");
 
+    public static readonly Error MissingTransaction =
+        Error.Problem("Payments.MissingTransaction", "The payment response has no transaction identifier.");
+
     public static readonly Error AlreadyRefunded =
         Error.Problem("Payments.AlreadyRefunded", "The payment was already refunded");
 

@@ -22,7 +22,7 @@ public sealed class TicketType : Entity
 
     public decimal AvailableQuantity { get; private set; }
 
-    public static TicketType Create(
+    public static Result<TicketType> Create(
         Guid id,
         Guid eventId,
         string name,
@@ -30,33 +30,53 @@ public sealed class TicketType : Entity
         string currency,
         decimal quantity)
     {
+        Result<Money> unitPrice = Money.Create(price, currency);
+        if (unitPrice.IsFailure)
+        {
+            return Result.Failure<TicketType>(unitPrice.Error);
+        }
+
+        Result<TicketQuantity> capacity = TicketQuantity.Create(quantity);
+        if (capacity.IsFailure)
+        {
+            return Result.Failure<TicketType>(capacity.Error);
+        }
+
         var ticketType = new TicketType
         {
             Id = id,
             EventId = eventId,
             Name = name,
-            Price = price,
-            Currency = currency,
-            Quantity = quantity,
-            AvailableQuantity = quantity
+            Price = unitPrice.Value.Amount,
+            Currency = unitPrice.Value.Currency,
+            Quantity = capacity.Value.Count,
+            AvailableQuantity = capacity.Value.Count
         };
 
         return ticketType;
     }
 
-    public void UpdatePrice(decimal price)
+    public Result UpdatePrice(decimal price)
     {
-        Price = price;
+        Result<Money> unitPrice = Money.Create(price, Currency);
+        if (unitPrice.IsFailure)
+        {
+            return Result.Failure(unitPrice.Error);
+        }
+
+        Price = unitPrice.Value.Amount;
+
+        return Result.Success();
     }
 
-    public Result UpdateQuantity(decimal quantity)
+    public Result UpdateQuantity(TicketQuantity quantity)
     {
-        if (AvailableQuantity < quantity)
+        if (AvailableQuantity < quantity.Count)
         {
             return Result.Failure(TicketTypeErrors.NotEnoughQuantity(AvailableQuantity));
         }
 
-        AvailableQuantity -= quantity;
+        AvailableQuantity -= quantity.Count;
 
         if (AvailableQuantity == 0)
         {

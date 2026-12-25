@@ -1,3 +1,4 @@
+using Evently.Common.Application.Clock;
 using Evently.Common.Application.Data;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
@@ -11,6 +12,7 @@ namespace Evently.Modules.Attendance.Application.Attendees.CheckInAttendee;
 internal sealed class CheckInAttendeeCommandCommandHandler(
     IAttendeeRepository attendeeRepository,
     ITicketRepository ticketRepository,
+    IDateTimeProvider clock,
     IUnitOfWork unitOfWork,
     ILogger<CheckInAttendeeCommandCommandHandler> logger)
     : ICommandHandler<CheckInAttendeeCommand>
@@ -33,7 +35,7 @@ internal sealed class CheckInAttendeeCommandCommandHandler(
             return Result.Failure(TicketErrors.NotFound);
         }
 
-        Result result = attendee.CheckIn(ticket);
+        Result result = attendee.CheckIn(ticket, clock.UtcNow);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

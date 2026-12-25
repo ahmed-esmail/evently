@@ -1,7 +1,9 @@
+using Evently.Common.Application.Clock;
 using Evently.Common.Application.Data;
 using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Application.Abstractions.Data;
 using Evently.Modules.Ticketing.Application.Tickets.CreateTicketBatch;
+using Evently.Modules.Ticketing.Domain;
 using Evently.Modules.Ticketing.Domain.Customers;
 using Evently.Modules.Ticketing.Domain.Events;
 using Evently.Modules.Ticketing.Domain.Orders;
@@ -34,12 +36,16 @@ public class CreateTicketBatchCommandHandlerTests : BaseTest
         canceledEvent.Cancel();
         var activeEvent = Event.Create(Guid.NewGuid(), "Event B", "Desc", "Loc", DateTime.UtcNow.AddDays(2), null);
 
-        var canceledTicketType = TicketType.Create(Guid.NewGuid(), canceledEvent.Id, "VIP", 100m, "USD", 10m);
-        var activeTicketType = TicketType.Create(Guid.NewGuid(), activeEvent.Id, "GA", 50m, "USD", 10m);
+        TicketType canceledTicketType = TicketType.Create(Guid.NewGuid(), canceledEvent.Id, "VIP", 100m, "USD", 10m).Value;
+        TicketType activeTicketType = TicketType.Create(Guid.NewGuid(), activeEvent.Id, "GA", 50m, "USD", 10m).Value;
 
-        var order = Order.Create(customer);
-        order.AddItem(canceledTicketType, 2m, 100m, "USD");
-        order.AddItem(activeTicketType, 3m, 50m, "USD");
+        var order = Order.Create(customer, DateTime.UnixEpoch);
+        order.AddItem(canceledTicketType, TicketQuantity.Create(2m).Value);
+        order.AddItem(activeTicketType, TicketQuantity.Create(3m).Value);
+
+        order.BeginPayment();
+        order.MarkAsPaid(Money.Create(350m, "USD").Value);
+        order.RecordRefund(200m);
 
         List<Ticket> insertedTickets = [];
         _orderRepository.GetWithLockAsync(order.Id, Arg.Any<CancellationToken>()).Returns(order);
@@ -57,6 +63,7 @@ public class CreateTicketBatchCommandHandlerTests : BaseTest
             _eventRepository,
             _ticketTypeRepository,
             _ticketRepository,
+            Substitute.For<IDateTimeProvider>(),
             _unitOfWork);
 
         Result result = await handler.Handle(new CreateTicketBatchCommand(order.Id), CancellationToken.None);
@@ -76,10 +83,12 @@ public class CreateTicketBatchCommandHandlerTests : BaseTest
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
         var canceledEvent = Event.Create(Guid.NewGuid(), "Event A", "Desc", "Loc", DateTime.UtcNow.AddDays(1), null);
         canceledEvent.Cancel();
-        var canceledTicketType = TicketType.Create(Guid.NewGuid(), canceledEvent.Id, "VIP", 100m, "USD", 10m);
+        TicketType canceledTicketType = TicketType.Create(Guid.NewGuid(), canceledEvent.Id, "VIP", 100m, "USD", 10m).Value;
 
-        var order = Order.Create(customer);
-        order.AddItem(canceledTicketType, 2m, 100m, "USD");
+        var order = Order.Create(customer, DateTime.UnixEpoch);
+        order.AddItem(canceledTicketType, TicketQuantity.Create(2m).Value);
+        order.BeginPayment();
+        order.MarkAsPaid(Money.Create(200m, "USD").Value);
         order.ClearDomainEvents();
 
         _orderRepository.GetWithLockAsync(order.Id, Arg.Any<CancellationToken>()).Returns(order);
@@ -94,6 +103,7 @@ public class CreateTicketBatchCommandHandlerTests : BaseTest
             _eventRepository,
             _ticketTypeRepository,
             _ticketRepository,
+            Substitute.For<IDateTimeProvider>(),
             _unitOfWork);
 
         Result result = await handler.Handle(new CreateTicketBatchCommand(order.Id), CancellationToken.None);
@@ -110,8 +120,12 @@ public class CreateTicketBatchCommandHandlerTests : BaseTest
     public async Task Handle_ShouldReturnFailure_WhenOrderTicketsWereAlreadyIssued()
     {
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
-        var order = Order.Create(customer);
-        order.IssueTickets();
+        var order = Order.Create(customer, DateTime.UnixEpoch);
+        TicketType type = TicketType.Create(Guid.NewGuid(), Guid.NewGuid(), "VIP", 100m, "USD", 10m).Value;
+        order.AddItem(type, TicketQuantity.Create(1).Value);
+        order.BeginPayment();
+        order.MarkAsPaid(Money.Create(100m, "USD").Value);
+        order.IssueTickets(new Dictionary<Guid, TicketType> { [type.Id] = type }, DateTime.UnixEpoch);
 
         _orderRepository.GetWithLockAsync(order.Id, Arg.Any<CancellationToken>()).Returns(order);
 
@@ -120,12 +134,13 @@ public class CreateTicketBatchCommandHandlerTests : BaseTest
             _eventRepository,
             _ticketTypeRepository,
             _ticketRepository,
+            Substitute.For<IDateTimeProvider>(),
             _unitOfWork);
 
         Result result = await handler.Handle(new CreateTicketBatchCommand(order.Id), CancellationToken.None);
 
         result.IsFailure.Should().BeTrue();
-        result.Error.Should().Be(OrderErrors.TicketsAlreadyIssues);
+        result.Error.Should().Be(OrderErrors.TicketsAlreadyIssued);
         await _transaction.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
     }
 }

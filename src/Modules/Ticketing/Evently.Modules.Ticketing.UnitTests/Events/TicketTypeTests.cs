@@ -1,4 +1,5 @@
 ﻿using Evently.Common.Domain;
+using Evently.Modules.Ticketing.Domain;
 using Evently.Modules.Ticketing.Domain.Events;
 using Evently.Modules.Ticketing.UnitTests.Abstractions;
 using FluentAssertions;
@@ -25,9 +26,9 @@ public class TicketTypeTests : BaseTest
             Guid.NewGuid(),
             @event.Id,
             Faker.Name.FirstName(),
-            Faker.Random.Decimal(),
-            Faker.Random.String(3),
-            Faker.Random.Decimal());
+            25m,
+            "USD",
+            10m);
 
         //Assert
         result.Value.Should().NotBeNull();
@@ -46,17 +47,17 @@ public class TicketTypeTests : BaseTest
             startsAtUtc,
             null);
 
-        decimal quantity = Faker.Random.Decimal();
-        var ticketType = TicketType.Create(
+        decimal quantity = 10m;
+        Result<TicketType> ticketType = TicketType.Create(
             Guid.NewGuid(),
             @event.Id,
             Faker.Name.FirstName(),
-            Faker.Random.Decimal(),
-            Faker.Random.String(3),
+            25m,
+            "USD",
             quantity);
 
         //Act
-        Result result = ticketType.UpdateQuantity(quantity + 1);
+        Result result = ticketType.Value.UpdateQuantity(TicketQuantity.Create(quantity + 1).Value);
 
         //Assert
         result.Error.Should().Be(TicketTypeErrors.NotEnoughQuantity(quantity));
@@ -75,17 +76,17 @@ public class TicketTypeTests : BaseTest
             startsAtUtc,
             null);
 
-        decimal quantity = Faker.Random.Decimal();
+        decimal quantity = 10m;
         Result<TicketType> ticketType = TicketType.Create(
             Guid.NewGuid(),
             @event.Id,
             Faker.Name.FirstName(),
-            Faker.Random.Decimal(),
-            Faker.Random.String(3),
+            25m,
+            "USD",
             quantity);
 
         //Act
-        ticketType.Value.UpdateQuantity(quantity);
+        ticketType.Value.UpdateQuantity(TicketQuantity.Create(quantity).Value);
 
         //Assert
         TicketTypeSoldOutDomainEvent domainEvent = AssertDomainEventWasPublished<TicketTypeSoldOutDomainEvent>(ticketType.Value);

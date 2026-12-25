@@ -1,6 +1,7 @@
 ﻿using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Domain.Customers;
 using Evently.Modules.Ticketing.Domain.Events;
+using Evently.Modules.Ticketing.Domain.Tickets;
 
 namespace Evently.Modules.Ticketing.Domain.Orders;
 
@@ -28,14 +29,14 @@ public sealed class Order : Entity
 
     public IReadOnlyCollection<OrderItem> OrderItems => _orderItems.ToList();
 
-    public static Order Create(Customer customer)
+    public static Order Create(Customer customer, DateTime utcNow)
     {
         var order = new Order
         {
             Id = Guid.NewGuid(),
             CustomerId = customer.Id,
             Status = OrderStatus.Pending,
-            CreatedAtUtc = DateTime.UtcNow
+            CreatedAtUtc = utcNow
         };
 
         order.Raise(new OrderCreatedDomainEvent(order.Id));
@@ -43,45 +44,158 @@ public sealed class Order : Entity
         return order;
     }
 
-    public Result AddItem(TicketType ticketType, decimal quantity, decimal price, string currency)
+    public Result AddItem(TicketType ticketType, TicketQuantity quantity)
     {
-        if (quantity <= decimal.Zero || decimal.Truncate(quantity) != quantity)
+        if (Status != OrderStatus.Pending)
         {
-            return Result.Failure(OrderErrors.InvalidQuantity);
+            return Result.Failure(OrderErrors.InvalidStatus);
         }
 
-        if (!string.IsNullOrEmpty(Currency) &&
-            !string.Equals(Currency, currency, StringComparison.OrdinalIgnoreCase))
+        Result<Money> price = Money.Create(ticketType.Price, ticketType.Currency);
+        if (price.IsFailure)
+        {
+            return Result.Failure(price.Error);
+        }
+
+        Money unitPrice = price.Value;
+        if (_orderItems.Count > 0 && Currency != unitPrice.Currency)
         {
             return Result.Failure(OrderErrors.CurrencyMismatch);
         }
 
-        var orderItem = OrderItem.Create(Id, ticketType.Id, quantity, price, currency);
+        Result<Money> lineTotal = unitPrice.Multiply(quantity);
+        if (lineTotal.IsFailure)
+        {
+            return Result.Failure(lineTotal.Error);
+        }
 
-        _orderItems.Add(orderItem);
+        if (TotalPrice > decimal.MaxValue - lineTotal.Value.Amount)
+        {
+            return Result.Failure(Error.Problem("Money.Overflow", "The total amount is too large."));
+        }
 
-        TotalPrice = _orderItems.Sum(o => o.Price);
-        Currency = currency;
+        _orderItems.Add(OrderItem.Create(Id, ticketType.Id, quantity, unitPrice, lineTotal.Value));
+        TotalPrice += lineTotal.Value.Amount;
+        Currency = unitPrice.Currency;
 
         return Result.Success();
     }
 
-    public void MarkAsPaid()
+    public Result<Money> BeginPayment()
     {
-        Status = OrderStatus.Paid;
+        if (Status != OrderStatus.Pending)
+        {
+            return Result.Failure<Money>(OrderErrors.InvalidStatus);
+        }
+
+        if (_orderItems.Count == 0)
+        {
+            return Result.Failure<Money>(OrderErrors.Empty);
+        }
+
+        Result<Money> total = Money.Create(TotalPrice, Currency);
+        if (total.IsSuccess)
+        {
+            Status = OrderStatus.PaymentPending;
+        }
+
+        return total;
     }
 
-    public Result IssueTickets()
+    public Result MarkAsPaid(Money charged)
+    {
+        if (Status != OrderStatus.PaymentPending)
+        {
+            return Result.Failure(OrderErrors.InvalidStatus);
+        }
+
+        if (charged.Amount != TotalPrice || charged.Currency != Currency)
+        {
+            return Result.Failure(OrderErrors.PaymentMismatch);
+        }
+
+        Status = OrderStatus.Paid;
+        return Result.Success();
+    }
+
+    public Result MarkPaymentFailed() => Transition(OrderStatus.PaymentPending, OrderStatus.PaymentFailed);
+
+    public Result Cancel() => Transition(OrderStatus.Pending, OrderStatus.Canceled);
+
+    public Result Expire() => Transition(OrderStatus.Pending, OrderStatus.Expired);
+
+    public Result RecordRefund(decimal totalRefunded)
+    {
+        if (Status is not (OrderStatus.Paid or OrderStatus.PartiallyRefunded))
+        {
+            return Result.Failure(OrderErrors.InvalidStatus);
+        }
+
+        if (totalRefunded <= 0 || totalRefunded > TotalPrice)
+        {
+            return Result.Failure(Error.Problem("Order.InvalidRefund", "The refund total is outside the order balance."));
+        }
+
+        Status = totalRefunded == TotalPrice ? OrderStatus.Refunded : OrderStatus.PartiallyRefunded;
+        return Result.Success();
+    }
+
+    public Result<IReadOnlyCollection<Ticket>> IssueTickets(
+        IReadOnlyDictionary<Guid, TicketType> activeTicketTypes,
+        DateTime utcNow)
     {
         if (TicketsIssued)
         {
-            return Result.Failure(OrderErrors.TicketsAlreadyIssues);
+            return Result.Failure<IReadOnlyCollection<Ticket>>(OrderErrors.TicketsAlreadyIssued);
         }
 
-        TicketsIssued = true;
+        if (Status is not (OrderStatus.Paid or OrderStatus.PartiallyRefunded))
+        {
+            return Result.Failure<IReadOnlyCollection<Ticket>>(OrderErrors.InvalidStatus);
+        }
 
-        Raise(new OrderTicketsIssuedDomainEvent(Id));
+        List<Ticket> tickets = [];
+        foreach (OrderItem item in _orderItems)
+        {
+            if (!activeTicketTypes.TryGetValue(item.TicketTypeId, out TicketType? ticketType))
+            {
+                continue;
+            }
 
+            if (ticketType.Id != item.TicketTypeId)
+            {
+                return Result.Failure<IReadOnlyCollection<Ticket>>(TicketTypeErrors.NotFound(item.TicketTypeId));
+            }
+
+            Result<TicketQuantity> quantity = TicketQuantity.Create(item.Quantity);
+            if (quantity.IsFailure)
+            {
+                return Result.Failure<IReadOnlyCollection<Ticket>>(OrderErrors.InvalidQuantity);
+            }
+
+            for (int i = 0; i < quantity.Value.Count; i++)
+            {
+                tickets.Add(Ticket.Create(this, ticketType, utcNow));
+            }
+        }
+
+        if (tickets.Count > 0)
+        {
+            TicketsIssued = true;
+            Raise(new OrderTicketsIssuedDomainEvent(Id));
+        }
+
+        return tickets;
+    }
+
+    private Result Transition(OrderStatus expected, OrderStatus next)
+    {
+        if (Status != expected)
+        {
+            return Result.Failure(OrderErrors.InvalidStatus);
+        }
+
+        Status = next;
         return Result.Success();
     }
 }

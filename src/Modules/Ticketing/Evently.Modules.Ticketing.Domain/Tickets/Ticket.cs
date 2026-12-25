@@ -26,7 +26,7 @@ public sealed class Ticket : Entity
 
     public bool Archived { get; private set; }
 
-    public static Ticket Create(Order order, TicketType ticketType)
+    internal static Ticket Create(Order order, TicketType ticketType, DateTime utcNow)
     {
         var ticket = new Ticket
         {
@@ -36,7 +36,7 @@ public sealed class Ticket : Entity
             EventId = ticketType.EventId,
             TicketTypeId = ticketType.Id,
             Code = $"tc_{Ulid.NewUlid()}",
-            CreatedAtUtc = DateTime.UtcNow
+            CreatedAtUtc = utcNow
         };
 
         ticket.Raise(new TicketCreatedDomainEvent(ticket.Id));

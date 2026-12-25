@@ -41,7 +41,7 @@ public class AttendeeTests : BaseTest
             Faker.Random.String());
 
         //Act
-        Result checkInAttendee = attendee.CheckIn(ticket);
+        Result checkInAttendee = attendee.CheckIn(ticket, DateTime.UnixEpoch);
 
         //Assert
         InvalidCheckInAttemptedDomainEvent domainEvent =
@@ -77,10 +77,10 @@ public class AttendeeTests : BaseTest
             @event, 
             Faker.Random.String());
 
-        ticket.MarkAsUsed();
+        ticket.MarkAsUsed(DateTime.UnixEpoch);
 
         //Act
-        Result checkInAttendee = attendee.CheckIn(ticket);
+        Result checkInAttendee = attendee.CheckIn(ticket, DateTime.UnixEpoch);
 
         //Assert
         DuplicateCheckInAttemptedDomainEvent domainEvent =
@@ -117,7 +117,7 @@ public class AttendeeTests : BaseTest
             Faker.Random.String());
 
         //Act
-        attendee.CheckIn(ticket);
+        attendee.CheckIn(ticket, DateTime.UnixEpoch);
 
         //Assert
         AttendeeCheckedInDomainEvent domainEvent =

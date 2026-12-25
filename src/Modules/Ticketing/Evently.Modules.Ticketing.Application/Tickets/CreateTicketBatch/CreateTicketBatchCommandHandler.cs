@@ -1,3 +1,4 @@
+using Evently.Common.Application.Clock;
 using Evently.Common.Application.Data;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
@@ -13,6 +14,7 @@ internal sealed class CreateTicketBatchCommandHandler(
     IEventRepository eventRepository,
     ITicketTypeRepository ticketTypeRepository,
     ITicketRepository ticketRepository,
+    IDateTimeProvider clock,
     IUnitOfWork unitOfWork)
     : ICommandHandler<CreateTicketBatchCommand>
 {
@@ -29,7 +31,14 @@ internal sealed class CreateTicketBatchCommandHandler(
 
         if (order.TicketsIssued)
         {
-            return Result.Failure(OrderErrors.TicketsAlreadyIssues);
+            return Result.Failure(OrderErrors.TicketsAlreadyIssued);
+        }
+
+        // A full refund can win the race with a delayed order-created message.
+        if (order.Status == OrderStatus.Refunded)
+        {
+            await transaction.CommitAsync(cancellationToken);
+            return Result.Success();
         }
 
         Guid[] ticketTypeIds = order.OrderItems
@@ -44,7 +53,7 @@ internal sealed class CreateTicketBatchCommandHandler(
 
         var eventsById = events.ToDictionary(e => e.Id);
 
-        List<Ticket> tickets = [];
+        Dictionary<Guid, TicketType> activeTicketTypes = [];
         foreach (OrderItem orderItem in order.OrderItems)
         {
             TicketType? ticketType = await ticketTypeRepository.GetAsync(orderItem.TicketTypeId, cancellationToken);
@@ -59,31 +68,21 @@ internal sealed class CreateTicketBatchCommandHandler(
                 return Result.Failure(EventErrors.NotFound(ticketType.EventId));
             }
 
-            if (@event.Canceled)
+            if (!@event.Canceled)
             {
-                continue;
-            }
-
-            int ticketCount = decimal.ToInt32(decimal.Truncate(orderItem.Quantity));
-
-            for (int i = 0; i < ticketCount; i++)
-            {
-                var ticket = Ticket.Create(order, ticketType);
-
-                tickets.Add(ticket);
+                activeTicketTypes[ticketType.Id] = ticketType;
             }
         }
 
-        if (tickets.Count > 0)
+        Result<IReadOnlyCollection<Ticket>> tickets = order.IssueTickets(activeTicketTypes, clock.UtcNow);
+        if (tickets.IsFailure)
         {
-            Result result = order.IssueTickets();
+            return Result.Failure(tickets.Error);
+        }
 
-            if (result.IsFailure)
-            {
-                return Result.Failure(result.Error);
-            }
-
-            ticketRepository.InsertRange(tickets);
+        if (tickets.Value.Count > 0)
+        {
+            ticketRepository.InsertRange(tickets.Value);
 
             await unitOfWork.SaveChangesAsync(cancellationToken);
         }

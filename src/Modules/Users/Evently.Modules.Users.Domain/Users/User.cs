@@ -22,12 +22,12 @@ public sealed class User : Entity
 
     public IReadOnlyCollection<Role> Roles => _roles.ToList();
 
-    public static User Create(string email, string firstName, string lastName, string identityId)
+    public static User Create(Email email, string firstName, string lastName, string identityId)
     {
         var user = new User
         {
             Id = Guid.NewGuid(),
-            Email = email,
+            Email = email.Address,
             FirstName = firstName,
             LastName = lastName,
             IdentityId = identityId,

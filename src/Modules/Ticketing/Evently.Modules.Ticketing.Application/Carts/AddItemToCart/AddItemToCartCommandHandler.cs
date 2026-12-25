@@ -1,5 +1,6 @@
 ﻿using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
+using Evently.Modules.Ticketing.Domain;
 using Evently.Modules.Ticketing.Domain.Customers;
 using Evently.Modules.Ticketing.Domain.Events;
 
@@ -40,12 +41,18 @@ internal sealed class AddItemToCartCommandHandler(
             return Result.Failure(EventErrors.Canceled(@event.Id));
         }
 
+        Result<TicketQuantity> quantity = TicketQuantity.Create(request.Quantity);
+        if (quantity.IsFailure)
+        {
+            return Result.Failure(quantity.Error);
+        }
+
         Cart cart = await cartService.GetAsync(request.CustomerId, cancellationToken);
         decimal existingQuantity = cart.Items
             .Where(item => item.TicketTypeId == request.TicketTypeId)
             .Sum(item => item.Quantity);
 
-        if (ticketType.AvailableQuantity < existingQuantity + request.Quantity)
+        if (ticketType.AvailableQuantity < existingQuantity + quantity.Value.Count)
         {
             return Result.Failure(TicketTypeErrors.NotEnoughQuantity(ticketType.AvailableQuantity));
         }
@@ -53,7 +60,7 @@ internal sealed class AddItemToCartCommandHandler(
         var cartItem = new CartItem
         {
             TicketTypeId = request.TicketTypeId,
-            Quantity = request.Quantity,
+            Quantity = quantity.Value.Count,
             Price = ticketType.Price,
             Currency = ticketType.Currency
         };

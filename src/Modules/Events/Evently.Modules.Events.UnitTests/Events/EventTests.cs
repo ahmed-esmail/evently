@@ -8,6 +8,35 @@ namespace Evently.Modules.Events.UnitTests.Events;
 
 public class EventTests : BaseTest
 {
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Reschedule_ShouldRejectInvalidPeriodsWithoutChangingTheEvent(int duration)
+    {
+        DateTime start = DateTime.UnixEpoch;
+        Event item = Event.Create(Category.Create("Talks"), "Title", "Description", "Venue", start, null).Value;
+        item.ClearDomainEvents();
+
+        Result result = item.Reschedule(start.AddDays(1), start.AddDays(1).AddMinutes(duration));
+
+        result.Error.Should().Be(EventErrors.EndDatePrecedesStartDate);
+        item.StartsAtUtc.Should().Be(start);
+        item.EndsAtUtc.Should().BeNull();
+        item.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Reschedule_ShouldRejectCanceledEvent()
+    {
+        DateTime start = DateTime.UnixEpoch;
+        Event item = Event.Create(Category.Create("Talks"), "Title", "Description", "Venue", start, null).Value;
+        item.Cancel(start.AddDays(-1));
+        item.ClearDomainEvents();
+
+        item.Reschedule(start.AddDays(1), null).Error.Should().Be(EventErrors.AlreadyCanceled);
+        item.DomainEvents.Should().BeEmpty();
+    }
+
     [Fact]
     public void Create_ShouldReturnFailure_WhenEndDatePrecedesStartDate()
     {

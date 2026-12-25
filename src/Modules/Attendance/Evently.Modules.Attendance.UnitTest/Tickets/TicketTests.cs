@@ -68,7 +68,7 @@ public class TicketTests : BaseTest
             Faker.Random.String());
 
         //Act
-        ticket.MarkAsUsed();
+        ticket.MarkAsUsed(DateTime.UnixEpoch);
 
         //Assert
         TicketUsedDomainEvent domainEvent =

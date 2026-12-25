@@ -1,3 +1,4 @@
+using Evently.Common.Application.Clock;
 using Evently.Common.Application.Data;
 using Evently.Common.Domain;
 using Evently.Modules.Attendance.Application.Abstractions.Data;
@@ -41,6 +42,7 @@ public class CheckInAttendeeCommandHandlerTests : BaseTest
         var handler = new CheckInAttendeeCommandCommandHandler(
             _attendeeRepository,
             _ticketRepository,
+            Substitute.For<IDateTimeProvider>(),
             _unitOfWork,
             _logger);
 
@@ -61,7 +63,7 @@ public class CheckInAttendeeCommandHandlerTests : BaseTest
         var attendee = Attendee.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Person.FirstName, Faker.Person.LastName);
         var @event = Event.Create(Guid.NewGuid(), "Event", "Desc", "Loc", DateTime.UtcNow.AddDays(1), null);
         var ticket = Ticket.Create(Guid.NewGuid(), attendee, @event, "tc_dup");
-        ticket.MarkAsUsed();
+        ticket.MarkAsUsed(DateTime.UnixEpoch);
         ticket.ClearDomainEvents();
 
         _attendeeRepository.GetAsync(attendee.Id, Arg.Any<CancellationToken>()).Returns(attendee);
@@ -70,6 +72,7 @@ public class CheckInAttendeeCommandHandlerTests : BaseTest
         var handler = new CheckInAttendeeCommandCommandHandler(
             _attendeeRepository,
             _ticketRepository,
+            Substitute.For<IDateTimeProvider>(),
             _unitOfWork,
             _logger);
 
@@ -101,6 +104,7 @@ public class CheckInAttendeeCommandHandlerTests : BaseTest
         var handler = new CheckInAttendeeCommandCommandHandler(
             _attendeeRepository,
             _ticketRepository,
+            Substitute.For<IDateTimeProvider>(),
             _unitOfWork,
             _logger);
 
@@ -129,6 +133,7 @@ public class CheckInAttendeeCommandHandlerTests : BaseTest
         var handler = new CheckInAttendeeCommandCommandHandler(
             _attendeeRepository,
             _ticketRepository,
+            Substitute.For<IDateTimeProvider>(),
             _unitOfWork,
             _logger);
 

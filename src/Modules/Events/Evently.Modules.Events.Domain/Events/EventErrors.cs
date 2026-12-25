@@ -13,7 +13,7 @@ public static class EventErrors
 
     public static readonly Error EndDatePrecedesStartDate = Error.Problem(
         "Events.EndDatePrecedesStartDate",
-        "The event end date precedes the start date");
+        "The event end date must be after the start date");
 
     public static readonly Error NoTicketsFound = Error.Problem(
         "Events.NoTicketsFound",

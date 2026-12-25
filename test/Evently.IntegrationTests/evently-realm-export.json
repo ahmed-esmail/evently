@@ -733,6 +733,7 @@
         }
       ],
       "defaultClientScopes": [
+        "kc-admin-api",
         "web-origins",
         "acr",
         "roles",
@@ -926,6 +927,27 @@
     }
   ],
   "clientScopes": [
+    {
+      "name": "kc-admin-api",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "admin-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-admin-api-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "lightweight.claim": "true",
+            "introspection.token.claim": "true",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
     {
       "id": "40b2b082-4f40-4412-ac91-c9c8432e912f",
       "name": "web-origins",

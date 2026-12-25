@@ -26,7 +26,12 @@ internal sealed class RescheduleEventCommandHandler(
             return Result.Failure(EventErrors.StartDateInPast);
         }
 
-        @event.Reschedule(request.StartsAtUtc, request.EndsAtUtc);
+        Result result = @event.Reschedule(request.StartsAtUtc, request.EndsAtUtc);
+
+        if (result.IsFailure)
+        {
+            return result;
+        }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

@@ -8,6 +8,8 @@ using Evently.Modules.Ticketing.Application.Orders.CreateOrder;
 using Evently.Modules.Ticketing.Application.Payments.RefundPayment;
 using Evently.Modules.Ticketing.Application.Payments.RefundPaymentsForEvent;
 using Evently.Modules.Ticketing.Application.TicketTypes.UpdateTicketTypePrice;
+using Evently.Modules.Ticketing.Application.Tickets.CreateTicketBatch;
+using Evently.Modules.Ticketing.Domain.Orders;
 using Evently.Modules.Ticketing.Domain.Payments;
 using Evently.Modules.Ticketing.IntegrationTests.Abstractions;
 using FluentAssertions;
@@ -57,6 +59,7 @@ public class RefundPaymentsForEventTests : BaseIntegrationTest
         PaymentRow paymentAfterEventA = await GetSinglePaymentForCustomerAsync(customerId);
         paymentAfterEventA.Amount.Should().Be(295m);
         paymentAfterEventA.AmountRefunded.Should().Be(175m);
+        paymentAfterEventA.Status.Should().Be(OrderStatus.PartiallyRefunded);
 
         // Retrying the same event refund must be idempotent and leave Event B funds untouched.
         Result retryRefund = await Sender.Send(new RefundPaymentsForEventCommand(eventA));
@@ -73,6 +76,7 @@ public class RefundPaymentsForEventTests : BaseIntegrationTest
 
         PaymentRow paymentAfterEventB = await GetSinglePaymentForCustomerAsync(customerId);
         paymentAfterEventB.AmountRefunded.Should().Be(295m);
+        paymentAfterEventB.Status.Should().Be(OrderStatus.Refunded);
         (await CountEventRefundRowsAsync(paymentAfterEventB.Id)).Should().Be(2);
     }
 
@@ -93,7 +97,9 @@ public class RefundPaymentsForEventTests : BaseIntegrationTest
         (await Sender.Send(new CreateOrderCommand(customerId))).IsSuccess.Should().BeTrue();
 
         PaymentRow initialPayment = await GetSinglePaymentForCustomerAsync(customerId);
+        initialPayment.Status.Should().Be(OrderStatus.Paid);
         (await Sender.Send(new RefundPaymentCommand(initialPayment.Id, 250m))).IsSuccess.Should().BeTrue();
+        (await GetSinglePaymentForCustomerAsync(customerId)).Status.Should().Be(OrderStatus.PartiallyRefunded);
 
         (await Sender.Send(new CancelEventCommand(eventA))).IsSuccess.Should().BeTrue();
         Result eventRefund = await Sender.Send(new RefundPaymentsForEventCommand(eventA));
@@ -101,6 +107,7 @@ public class RefundPaymentsForEventTests : BaseIntegrationTest
 
         PaymentRow afterRefund = await GetSinglePaymentForCustomerAsync(customerId);
         afterRefund.AmountRefunded.Should().Be(300m);
+        afterRefund.Status.Should().Be(OrderStatus.Refunded);
 
         Result retry = await Sender.Send(new RefundPaymentsForEventCommand(eventA));
         retry.IsSuccess.Should().BeTrue();
@@ -141,6 +148,7 @@ public class RefundPaymentsForEventTests : BaseIntegrationTest
 
         PaymentRow payment = await GetSinglePaymentForCustomerAsync(customerId);
         payment.AmountRefunded.Should().Be(100m);
+        payment.Status.Should().Be(OrderStatus.PartiallyRefunded);
         (await CountEventRefundRowsAsync(payment.Id)).Should().Be(1);
         (await CountPaymentRefundOutboxEventsAsync(payment.Id)).Should().Be(1);
     }
@@ -186,8 +194,85 @@ public class RefundPaymentsForEventTests : BaseIntegrationTest
 
         PaymentRow payment = await GetSinglePaymentForCustomerAsync(customerId);
         payment.AmountRefunded.Should().Be(300m);
+        payment.Status.Should().Be(OrderStatus.Refunded);
         (await CountEventRefundRowsAsync(payment.Id)).Should().Be(2);
         (await CountPaymentRefundOutboxEventsAsync(payment.Id)).Should().Be(2);
+    }
+
+    [Fact]
+    public async Task FullManualRefundInAnotherScope_ShouldBlockDelayedIssuanceForAnActiveEvent()
+    {
+        Guid customerId = await Sender.CreateCustomerAsync(Guid.NewGuid());
+        var ticketTypeId = Guid.NewGuid();
+        await Sender.CreateEventWithTicketTypesAsync(Guid.NewGuid(), (ticketTypeId, 50m, 10m));
+        (await Sender.Send(new AddItemToCartCommand(customerId, ticketTypeId, 1m))).IsSuccess.Should().BeTrue();
+        (await Sender.Send(new CreateOrderCommand(customerId))).IsSuccess.Should().BeTrue();
+
+        PaymentRow payment = await GetSinglePaymentForCustomerAsync(customerId);
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ISender refundSender = scope.ServiceProvider.GetRequiredService<ISender>();
+        (await refundSender.Send(new RefundPaymentCommand(payment.Id, 50m))).IsSuccess.Should().BeTrue();
+        (await GetSinglePaymentForCustomerAsync(customerId)).Status.Should().Be(OrderStatus.Refunded);
+
+        IDbConnectionFactory factory = scope.ServiceProvider.GetRequiredService<IDbConnectionFactory>();
+        await using DbConnection connection = await factory.OpenConnectionAsync();
+        Guid orderId = await connection.QuerySingleAsync<Guid>(
+            "SELECT order_id FROM ticketing.payments WHERE id = @Id", new { payment.Id });
+
+        (await Sender.Send(new CreateTicketBatchCommand(orderId))).IsSuccess.Should().BeTrue();
+        int count = await connection.ExecuteScalarAsync<int>(
+            "SELECT COUNT(*) FROM ticketing.tickets WHERE order_id = @OrderId", new { OrderId = orderId });
+        count.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ConcurrentManualRefundsOnSplitPayments_ShouldFullyRefundOrder()
+    {
+        Guid customerId = await Sender.CreateCustomerAsync(Guid.NewGuid());
+        var ticketTypeId = Guid.NewGuid();
+        await Sender.CreateEventWithTicketTypesAsync(Guid.NewGuid(), (ticketTypeId, 100m, 10m));
+        (await Sender.Send(new AddItemToCartCommand(customerId, ticketTypeId, 1m))).IsSuccess.Should().BeTrue();
+        (await Sender.Send(new CreateOrderCommand(customerId))).IsSuccess.Should().BeTrue();
+
+        PaymentRow payment = await GetSinglePaymentForCustomerAsync(customerId);
+        using IServiceScope scope = Factory.Services.CreateScope();
+        IDbConnectionFactory factory = scope.ServiceProvider.GetRequiredService<IDbConnectionFactory>();
+        await using DbConnection connection = await factory.OpenConnectionAsync();
+        var secondId = Guid.NewGuid();
+        const string splitPayment =
+            """
+            WITH first_payment AS (
+                UPDATE ticketing.payments SET amount = 50 WHERE id = @Id
+                RETURNING order_id, currency, created_at_utc
+            )
+            INSERT INTO ticketing.payments (id, order_id, transaction_id, amount, currency, created_at_utc)
+            SELECT @SecondId, order_id, @TransactionId, 50, currency, created_at_utc FROM first_payment
+            RETURNING order_id
+            """;
+        Guid orderId = await connection.QuerySingleAsync<Guid>(
+            splitPayment, new { payment.Id, SecondId = secondId, TransactionId = Guid.NewGuid() });
+
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task<Result> RefundAsync(Guid id)
+        {
+            using IServiceScope refundScope = Factory.Services.CreateScope();
+            ISender sender = refundScope.ServiceProvider.GetRequiredService<ISender>();
+            await gate.Task;
+            return await sender.Send(new RefundPaymentCommand(id, 50m));
+        }
+
+        Task<Result> first = RefundAsync(payment.Id);
+        Task<Result> second = RefundAsync(secondId);
+        gate.SetResult();
+        Result[] results = await Task.WhenAll(first, second);
+
+        results.Should().OnlyContain(result => result.IsSuccess);
+        OrderStatus status = await connection.QuerySingleAsync<OrderStatus>(
+            "SELECT status FROM ticketing.orders WHERE id = @OrderId", new { OrderId = orderId });
+        status.Should().Be(OrderStatus.Refunded);
+        decimal refunded = await connection.QuerySingleAsync<decimal>(
+            "SELECT SUM(amount_refunded) FROM ticketing.payments WHERE order_id = @OrderId", new { OrderId = orderId });
+        refunded.Should().Be(100m);
     }
 
     private async Task<PaymentRow> GetSinglePaymentForCustomerAsync(Guid customerId)
@@ -198,7 +283,7 @@ public class RefundPaymentsForEventTests : BaseIntegrationTest
 
         const string sql =
             """
-            SELECT p.id AS Id, p.amount AS Amount, p.amount_refunded AS AmountRefunded
+            SELECT p.id AS Id, p.amount AS Amount, p.amount_refunded AS AmountRefunded, o.status AS Status
             FROM ticketing.payments p
             INNER JOIN ticketing.orders o ON o.id = p.order_id
             WHERE o.customer_id = @CustomerId
@@ -247,5 +332,5 @@ public class RefundPaymentsForEventTests : BaseIntegrationTest
             });
     }
 
-    private sealed record PaymentRow(Guid Id, decimal Amount, decimal? AmountRefunded);
+    private sealed record PaymentRow(Guid Id, decimal Amount, decimal? AmountRefunded, OrderStatus Status);
 }

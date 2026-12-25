@@ -31,16 +31,16 @@ public sealed class Payment : Entity
 
     public decimal RemainingAmount => Math.Max(decimal.Zero, Amount - (AmountRefunded ?? decimal.Zero));
 
-    public static Payment Create(Order order, Guid transactionId, decimal amount, string currency)
+    public static Payment Create(Order order, PaymentTransactionId transactionId, Money amount, DateTime utcNow)
     {
         var payment = new Payment
         {
             Id = Guid.NewGuid(),
             OrderId = order.Id,
-            TransactionId = transactionId,
-            Amount = amount,
-            Currency = currency,
-            CreatedAtUtc = DateTime.UtcNow
+            TransactionId = transactionId.Value,
+            Amount = amount.Amount,
+            Currency = amount.Currency,
+            CreatedAtUtc = utcNow
         };
 
         payment.Raise(new PaymentCreatedDomainEvent(payment.Id));
@@ -53,7 +53,7 @@ public sealed class Payment : Entity
     public decimal GetRefundedAmountForEvent(Guid eventId) =>
         _eventRefunds.Where(r => r.EventId == eventId).Sum(r => r.Amount);
 
-    public Result Refund(decimal refundAmount)
+    public Result Refund(decimal refundAmount, DateTime utcNow)
     {
         if (refundAmount <= decimal.Zero)
         {
@@ -67,13 +67,13 @@ public sealed class Payment : Entity
             return Result.Failure(PaymentErrors.AlreadyRefunded);
         }
 
-        if (alreadyRefunded + refundAmount > Amount)
+        if (refundAmount > RemainingAmount)
         {
             return Result.Failure(PaymentErrors.NotEnoughFunds);
         }
 
         AmountRefunded = alreadyRefunded + refundAmount;
-        RefundedAtUtc = DateTime.UtcNow;
+        RefundedAtUtc = utcNow;
 
         if (Amount == AmountRefunded)
         {
@@ -87,7 +87,7 @@ public sealed class Payment : Entity
         return Result.Success();
     }
 
-    public Result<decimal> RefundForEvent(Guid eventId, decimal eventAmount)
+    public Result<decimal> RefundForEvent(Guid eventId, decimal eventAmount, DateTime utcNow)
     {
         if (eventAmount <= decimal.Zero || HasEventRefund(eventId))
         {
@@ -103,7 +103,7 @@ public sealed class Payment : Entity
 
         decimal refundAmount = Math.Min(eventAmount, remainingAmount);
 
-        Result refundResult = Refund(refundAmount);
+        Result refundResult = Refund(refundAmount, utcNow);
 
         if (refundResult.IsFailure)
         {

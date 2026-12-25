@@ -1,10 +1,12 @@
 using Evently.Common.Application.Caching;
+using Evently.Common.Application.Clock;
 using Evently.Common.Application.Data;
 using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Application.Abstractions.Data;
 using Evently.Modules.Ticketing.Application.Abstractions.Payments;
 using Evently.Modules.Ticketing.Application.Carts;
 using Evently.Modules.Ticketing.Application.Orders.CreateOrder;
+using Evently.Modules.Ticketing.Domain;
 using Evently.Modules.Ticketing.Domain.Customers;
 using Evently.Modules.Ticketing.Domain.Events;
 using Evently.Modules.Ticketing.Domain.Orders;
@@ -40,8 +42,8 @@ public class CreateOrderCommandHandlerTests : BaseTest
         canceledEvent.Cancel();
         var activeEvent = Event.Create(Guid.NewGuid(), "Active Event", "Desc", "Loc", DateTime.UtcNow.AddDays(2), null);
 
-        var canceledTicketType = TicketType.Create(Guid.NewGuid(), canceledEvent.Id, "VIP", 100m, "USD", 10m);
-        var activeTicketType = TicketType.Create(Guid.NewGuid(), activeEvent.Id, "GA", 50m, "USD", 10m);
+        TicketType canceledTicketType = TicketType.Create(Guid.NewGuid(), canceledEvent.Id, "VIP", 100m, "USD", 10m).Value;
+        TicketType activeTicketType = TicketType.Create(Guid.NewGuid(), activeEvent.Id, "GA", 50m, "USD", 10m).Value;
 
         var staleCart = Cart.CreateDefault(customer.Id);
         staleCart.Items.Add(new CartItem { TicketTypeId = canceledTicketType.Id, Quantity = 1m, Price = 100m, Currency = "USD" });
@@ -63,6 +65,7 @@ public class CreateOrderCommandHandlerTests : BaseTest
             _paymentRepository,
             _paymentService,
             cartService,
+            Substitute.For<IDateTimeProvider>(),
             _unitOfWork);
 
         Result result = await handler.Handle(new CreateOrderCommand(customer.Id), CancellationToken.None);
@@ -71,19 +74,24 @@ public class CreateOrderCommandHandlerTests : BaseTest
         result.Error.Should().Be(EventErrors.Canceled(canceledEvent.Id));
         activeTicketType.AvailableQuantity.Should().Be(10m);
         canceledTicketType.AvailableQuantity.Should().Be(10m);
-        await _paymentService.DidNotReceive().ChargeAsync(Arg.Any<decimal>(), Arg.Any<string>());
+        await _paymentService.DidNotReceive().ChargeAsync(Arg.Any<Money>());
         _orderRepository.DidNotReceive().Insert(Arg.Any<Order>());
         _paymentRepository.DidNotReceive().Insert(Arg.Any<Payment>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
         await _transaction.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
     }
 
-    [Fact]
-    public async Task Handle_ShouldCreateOrder_WhenAllEventsInCartAreActive()
+    [Theory]
+    [InlineData(100, "USD", true, true)]
+    [InlineData(90, "USD", true, false)]
+    [InlineData(100, "EUR", true, false)]
+    [InlineData(100, "USD", false, false)]
+    public async Task Handle_ShouldCommitOnlyMatchingGatewayCharges(
+        decimal amount, string currency, bool hasTransaction, bool shouldCommit)
     {
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
         var activeEvent = Event.Create(Guid.NewGuid(), "Active Event", "Desc", "Loc", DateTime.UtcNow.AddDays(2), null);
-        var ticketType = TicketType.Create(Guid.NewGuid(), activeEvent.Id, "GA", 50m, "USD", 10m);
+        TicketType ticketType = TicketType.Create(Guid.NewGuid(), activeEvent.Id, "GA", 50m, "USD", 10m).Value;
 
         var cart = Cart.CreateDefault(customer.Id);
         cart.Items.Add(new CartItem { TicketTypeId = ticketType.Id, Quantity = 2m, Price = 50m, Currency = "USD" });
@@ -95,7 +103,9 @@ public class CreateOrderCommandHandlerTests : BaseTest
                 Arg.Any<CancellationToken>())
             .Returns([activeEvent]);
         _ticketTypeRepository.GetWithLockAsync(ticketType.Id, Arg.Any<CancellationToken>()).Returns(ticketType);
-        _paymentService.ChargeAsync(100m, "USD").Returns(new PaymentResponse(Guid.NewGuid(), 100m, "USD"));
+        Money total = Money.Create(100m, "USD").Value;
+        var transactionId = new PaymentTransactionId(hasTransaction ? Guid.NewGuid() : Guid.Empty);
+        _paymentService.ChargeAsync(total).Returns(new PaymentResponse(transactionId, Money.Create(amount, currency).Value));
 
         var cartService = new CartService(_cacheService);
         var handler = new CreateOrderCommandHandler(
@@ -106,9 +116,20 @@ public class CreateOrderCommandHandlerTests : BaseTest
             _paymentRepository,
             _paymentService,
             cartService,
+            Substitute.For<IDateTimeProvider>(),
             _unitOfWork);
 
         Result result = await handler.Handle(new CreateOrderCommand(customer.Id), CancellationToken.None);
+
+        if (!shouldCommit)
+        {
+            result.Error.Should().Be(hasTransaction ? OrderErrors.PaymentMismatch : PaymentErrors.MissingTransaction);
+            _orderRepository.DidNotReceive().Insert(Arg.Any<Order>());
+            _paymentRepository.DidNotReceive().Insert(Arg.Any<Payment>());
+            await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+            await _transaction.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
+            return;
+        }
 
         result.IsSuccess.Should().BeTrue();
         ticketType.AvailableQuantity.Should().Be(8m);

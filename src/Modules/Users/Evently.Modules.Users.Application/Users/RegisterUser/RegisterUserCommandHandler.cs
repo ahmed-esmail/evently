@@ -14,8 +14,15 @@ internal sealed class RegisterUserCommandHandler(
 {
     public async Task<Result<Guid>> Handle(RegisterUserCommand request, CancellationToken cancellationToken)
     {
+        Result<Email> email = Email.Create(request.Email);
+
+        if (email.IsFailure)
+        {
+            return Result.Failure<Guid>(email.Error);
+        }
+
         Result<string> result = await identityProviderService.RegisterUserAsync(
-            new UserModel(request.Email, request.Password, request.FirstName, request.LastName),
+            new UserModel(email.Value.Address, request.Password, request.FirstName, request.LastName),
             cancellationToken);
 
         if (result.IsFailure)
@@ -23,7 +30,7 @@ internal sealed class RegisterUserCommandHandler(
             return Result.Failure<Guid>(result.Error);
         }
 
-        var user = User.Create(request.Email, request.FirstName, request.LastName, result.Value);
+        var user = User.Create(email.Value, request.FirstName, request.LastName, result.Value);
 
         userRepository.Insert(user);
 

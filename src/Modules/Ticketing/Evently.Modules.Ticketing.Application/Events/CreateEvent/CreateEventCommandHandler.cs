@@ -21,11 +21,21 @@ internal sealed class CreateEventCommandHandler(
             request.StartsAtUtc,
             request.EndsAtUtc);
 
+        List<TicketType> ticketTypes = [];
+        foreach (CreateEventCommand.TicketTypeRequest item in request.TicketTypes)
+        {
+            Result<TicketType> ticketType = TicketType.Create(
+                item.TicketTypeId, item.EventId, item.Name, item.Price, item.Currency, item.Quantity);
+
+            if (ticketType.IsFailure)
+            {
+                return Result.Failure(ticketType.Error);
+            }
+
+            ticketTypes.Add(ticketType.Value);
+        }
+
         eventRepository.Insert(@event);
-
-        IEnumerable<TicketType> ticketTypes = request.TicketTypes
-            .Select(t => TicketType.Create(t.TicketTypeId, t.EventId, t.Name, t.Price, t.Currency, t.Quantity));
-
         ticketTypeRepository.InsertRange(ticketTypes);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);

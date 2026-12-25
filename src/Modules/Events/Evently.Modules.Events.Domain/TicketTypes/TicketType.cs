@@ -21,35 +21,55 @@ public sealed class TicketType : Entity
 
     public decimal Quantity { get; private set; }
 
-    public static TicketType Create(
+    public static Result<TicketType> Create(
         Event @event,
         string name,
         decimal price,
         string currency,
         decimal quantity)
     {
+        if (price <= 0 || string.IsNullOrWhiteSpace(currency))
+        {
+            return Result.Failure<TicketType>(TicketTypeErrors.InvalidPrice);
+        }
+
+        if (!IsValidCapacity(quantity))
+        {
+            return Result.Failure<TicketType>(TicketTypeErrors.InvalidCapacity);
+        }
+
         var ticketType = new TicketType
         {
             Id = Guid.NewGuid(),
             EventId = @event.Id,
             Name = name,
             Price = price,
-            Currency = currency,
+            Currency = currency.Trim().ToUpperInvariant(),
             Quantity = quantity
         };
 
         return ticketType;
     }
 
-    public void UpdatePrice(decimal price)
+    public static bool IsValidCapacity(decimal quantity) =>
+        quantity is > 0 and <= int.MaxValue && decimal.Truncate(quantity) == quantity;
+
+    public Result UpdatePrice(decimal price)
     {
+        if (price <= 0)
+        {
+            return Result.Failure(TicketTypeErrors.InvalidPrice);
+        }
+
         if (Price == price)
         {
-            return;
+            return Result.Success();
         }
 
         Price = price;
 
         Raise(new TicketTypePriceChangedDomainEvent(Id, Price));
+
+        return Result.Success();
     }
 }

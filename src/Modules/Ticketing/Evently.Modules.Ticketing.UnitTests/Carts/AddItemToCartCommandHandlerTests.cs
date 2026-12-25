@@ -23,7 +23,7 @@ public class AddItemToCartCommandHandlerTests : BaseTest
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
         var @event = Event.Create(Guid.NewGuid(), "Canceled Event", "Desc", "Loc", DateTime.UtcNow.AddDays(1), null);
         @event.Cancel();
-        var ticketType = TicketType.Create(Guid.NewGuid(), @event.Id, "VIP", 100m, "USD", 10m);
+        TicketType ticketType = TicketType.Create(Guid.NewGuid(), @event.Id, "VIP", 100m, "USD", 10m).Value;
 
         _customerRepository.GetAsync(customer.Id, Arg.Any<CancellationToken>()).Returns(customer);
         _ticketTypeRepository.GetAsync(ticketType.Id, Arg.Any<CancellationToken>()).Returns(ticketType);
@@ -52,7 +52,7 @@ public class AddItemToCartCommandHandlerTests : BaseTest
     {
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
         var @event = Event.Create(Guid.NewGuid(), "Active Event", "Desc", "Loc", DateTime.UtcNow.AddDays(1), null);
-        var ticketType = TicketType.Create(Guid.NewGuid(), @event.Id, "VIP", 100m, "USD", 10m);
+        TicketType ticketType = TicketType.Create(Guid.NewGuid(), @event.Id, "VIP", 100m, "USD", 10m).Value;
 
         _customerRepository.GetAsync(customer.Id, Arg.Any<CancellationToken>()).Returns(customer);
         _ticketTypeRepository.GetAsync(ticketType.Id, Arg.Any<CancellationToken>()).Returns(ticketType);

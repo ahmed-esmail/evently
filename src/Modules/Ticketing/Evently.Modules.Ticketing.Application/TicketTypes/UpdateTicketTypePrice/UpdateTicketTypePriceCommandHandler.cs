@@ -19,7 +19,12 @@ internal sealed class UpdateTicketTypePriceCommandHandler(
             return Result.Failure(TicketTypeErrors.NotFound(request.TicketTypeId));
         }
 
-        ticketType.UpdatePrice(request.Price);
+        Result result = ticketType.UpdatePrice(request.Price);
+
+        if (result.IsFailure)
+        {
+            return result;
+        }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 

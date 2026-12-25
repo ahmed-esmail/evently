@@ -15,17 +15,8 @@ internal sealed class OrderRepository(TicketingDbContext context) : IOrderReposi
 
     public async Task<Order?> GetWithLockAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        List<Order> orders = await context.Orders
-            .FromSql(
-                $"""
-                SELECT id, customer_id, status, total_price, currency, tickets_issued, created_at_utc
-                FROM ticketing.orders
-                WHERE id = {id}
-                FOR UPDATE
-                """)
-            .ToListAsync(cancellationToken);
-
-        Order? order = orders.SingleOrDefault();
+        IReadOnlyDictionary<Guid, Order> orders = await GetByIdsWithLockAsync([id], cancellationToken);
+        Order? order = orders.GetValueOrDefault(id);
 
         if (order is not null)
         {
@@ -35,6 +26,28 @@ internal sealed class OrderRepository(TicketingDbContext context) : IOrderReposi
         }
 
         return order;
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, Order>> GetByIdsWithLockAsync(
+        Guid[] ids,
+        CancellationToken cancellationToken = default)
+    {
+        if (ids.Length == 0)
+        {
+            return new Dictionary<Guid, Order>();
+        }
+
+        return await context.Orders
+            .FromSql(
+                $"""
+                SELECT id, customer_id, status, total_price, currency, tickets_issued, created_at_utc
+                FROM ticketing.orders
+                WHERE id = ANY({ids})
+                ORDER BY id
+                FOR UPDATE
+                """)
+            .AsNoTracking()
+            .ToDictionaryAsync(o => o.Id, o => context.TrackLocked(o, o.Id), cancellationToken);
     }
 
     public void Insert(Order order)

@@ -10,6 +10,21 @@ namespace Evently.Modules.Events.UnitTests.TicketTypes;
 public class TicketTypeTests : BaseTest
 {
     [Fact]
+    public void Create_ShouldRejectFractionalCapacityAndInvalidPrices()
+    {
+        Event item = Event.Create(Category.Create("Talks"), "Title", "Description", "Venue", DateTime.UnixEpoch, null).Value;
+        TicketType.Create(item, "GA", 10m, "USD", 1.5m).Error.Should().Be(TicketTypeErrors.InvalidCapacity);
+        TicketType.Create(item, "GA", 0, "USD", 10).Error.Should().Be(TicketTypeErrors.InvalidPrice);
+        TicketType.Create(item, "GA", 10m, " ", 10).Error.Should().Be(TicketTypeErrors.InvalidPrice);
+
+        TicketType type = TicketType.Create(item, "GA", 10m, "usd", 10).Value;
+        type.UpdatePrice(-1).Error.Should().Be(TicketTypeErrors.InvalidPrice);
+        type.Price.Should().Be(10m);
+        type.Currency.Should().Be("USD");
+        type.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
     public void Create_ShouldReturnValue_WhenTicketTypeIsCreated()
     {
         //Arrange
@@ -28,9 +43,9 @@ public class TicketTypeTests : BaseTest
         Result<TicketType> result = TicketType.Create(
             eventResult.Value,
             Faker.Music.Genre(),
-            Faker.Random.Decimal(),
-            Faker.Random.String(),
-            Faker.Random.Decimal());
+            25m,
+            "USD",
+            10m);
 
         //Assert
         result.Value.Should().NotBeNull();
@@ -54,14 +69,14 @@ public class TicketTypeTests : BaseTest
         Result<TicketType> result = TicketType.Create(
             eventResult.Value,
             Faker.Music.Genre(),
-            Faker.Random.Decimal(),
-            Faker.Random.String(),
-            Faker.Random.Decimal());
+            25m,
+            "USD",
+            10m);
 
         TicketType ticketType = result.Value;
 
         //Act
-        ticketType.UpdatePrice(Faker.Random.Decimal());
+        ticketType.UpdatePrice(10m);
 
         //Assert
         TicketTypePriceChangedDomainEvent domainEvent =
