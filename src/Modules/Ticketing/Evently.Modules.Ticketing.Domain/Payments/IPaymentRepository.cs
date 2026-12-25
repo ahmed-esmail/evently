@@ -12,5 +12,7 @@ public interface IPaymentRepository
         Event @event,
         CancellationToken cancellationToken = default);
 
+    Task<decimal> GetOtherRefundsAsync(Payment payment, CancellationToken cancellationToken = default);
+
     void Insert(Payment payment);
 }

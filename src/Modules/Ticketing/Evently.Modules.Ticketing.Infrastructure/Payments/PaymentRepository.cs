@@ -80,6 +80,13 @@ internal sealed class PaymentRepository(TicketingDbContext context) : IPaymentRe
             .ToList();
     }
 
+    public Task<decimal> GetOtherRefundsAsync(Payment payment, CancellationToken cancellationToken = default)
+    {
+        return context.Payments
+            .Where(p => p.OrderId == payment.OrderId && p.Id != payment.Id)
+            .SumAsync(p => p.AmountRefunded ?? 0m, cancellationToken);
+    }
+
     public void Insert(Payment payment)
     {
         context.Payments.Add(payment);
