@@ -20,9 +20,9 @@ public class CreateTicketTypeTests : BaseIntegrationTest
         var command = new CreateTicketTypeCommand(
             Guid.NewGuid(),
             Faker.Commerce.ProductName(),
-            Faker.Random.Decimal(),
+            25m,
             "USD",
-            Faker.Random.Decimal());
+            10m);
 
         // Act
         Result<Guid> result = await Sender.Send(command);
@@ -41,9 +41,9 @@ public class CreateTicketTypeTests : BaseIntegrationTest
         var command = new CreateTicketTypeCommand(
             eventId,
             Faker.Commerce.ProductName(),
-            Faker.Random.Decimal(),
+            25m,
             "USD",
-            Faker.Random.Decimal());
+            10m);
 
         // Act
         Result<Guid> result = await Sender.Send(command);

@@ -41,9 +41,9 @@ internal static class CommandHelpers
             new CreateTicketTypeCommand(
                 eventId,
                 faker.Commerce.ProductName(),
-                faker.Random.Decimal(),
+                25m,
                 "USD",
-                faker.Random.Decimal()));
+                10m));
 
         return result.Value;
     }
