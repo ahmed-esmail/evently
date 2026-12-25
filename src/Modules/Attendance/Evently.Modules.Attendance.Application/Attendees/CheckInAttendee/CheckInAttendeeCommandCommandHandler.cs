@@ -1,4 +1,5 @@
-﻿using Evently.Common.Application.Messaging;
+using Evently.Common.Application.Data;
+using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Modules.Attendance.Application.Abstractions.Data;
 using Evently.Modules.Attendance.Domain.Attendees;
@@ -16,6 +17,8 @@ internal sealed class CheckInAttendeeCommandCommandHandler(
 {
     public async Task<Result> Handle(CheckInAttendeeCommand request, CancellationToken cancellationToken)
     {
+        await using IUnitOfWorkTransaction transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+
         Attendee? attendee = await attendeeRepository.GetAsync(request.AttendeeId, cancellationToken);
 
         if (attendee is null)
@@ -23,7 +26,7 @@ internal sealed class CheckInAttendeeCommandCommandHandler(
             return Result.Failure(AttendeeErrors.NotFound(request.AttendeeId));
         }
 
-        Ticket? ticket = await ticketRepository.GetAsync(request.TicketId, cancellationToken);
+        Ticket? ticket = await ticketRepository.GetWithLockAsync(request.TicketId, cancellationToken);
 
         if (ticket is null)
         {
@@ -33,6 +36,8 @@ internal sealed class CheckInAttendeeCommandCommandHandler(
         Result result = attendee.CheckIn(ticket);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
 
         if (result.IsFailure)
         {
