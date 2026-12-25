@@ -4,6 +4,7 @@ using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Application.Abstractions.Data;
 using Evently.Modules.Ticketing.Domain.Events;
+using Evently.Modules.Ticketing.Domain.Orders;
 using Evently.Modules.Ticketing.Domain.Payments;
 
 namespace Evently.Modules.Ticketing.Application.Payments.RefundPaymentsForEvent;
@@ -11,6 +12,7 @@ namespace Evently.Modules.Ticketing.Application.Payments.RefundPaymentsForEvent;
 internal sealed class RefundPaymentsForEventCommandHandler(
     IEventRepository eventRepository,
     IPaymentRepository paymentRepository,
+    IOrderRepository orderRepository,
     IDateTimeProvider clock,
     IUnitOfWork unitOfWork)
     : ICommandHandler<RefundPaymentsForEventCommand>
@@ -30,10 +32,17 @@ internal sealed class RefundPaymentsForEventCommandHandler(
             @event,
             cancellationToken);
 
+        Guid[] orderIds = eventPayments.Select(ep => ep.Payment.OrderId).Distinct().ToArray();
+        IReadOnlyDictionary<Guid, Order> orders = await orderRepository.GetByIdsWithLockAsync(orderIds, cancellationToken);
         DateTime utcNow = clock.UtcNow;
 
         foreach (IGrouping<Guid, EventPayment> orderPayments in eventPayments.GroupBy(ep => ep.Payment.OrderId))
         {
+            if (!orders.TryGetValue(orderPayments.Key, out Order? order))
+            {
+                return Result.Failure(OrderErrors.NotFound(orderPayments.Key));
+            }
+
             decimal eventOrderAmount = orderPayments.First().EventOrderAmount;
             decimal alreadyRefundedForEvent = orderPayments.Sum(
                 ep => ep.Payment.GetRefundedAmountForEvent(@event.Id));
@@ -64,6 +73,16 @@ internal sealed class RefundPaymentsForEventCommandHandler(
                 }
 
                 remainingEventAmount -= refundResult.Value;
+            }
+
+            decimal refunded = orderPayments.Sum(ep => ep.Payment.AmountRefunded ?? 0m);
+            if (refunded > 0 && order.Status != OrderStatus.Refunded)
+            {
+                Result result = order.RecordRefund(refunded);
+                if (result.IsFailure)
+                {
+                    return result;
+                }
             }
         }
 

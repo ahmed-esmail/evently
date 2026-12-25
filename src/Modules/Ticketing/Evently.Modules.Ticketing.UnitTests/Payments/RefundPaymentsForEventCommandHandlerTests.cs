@@ -16,6 +16,7 @@ namespace Evently.Modules.Ticketing.UnitTests.Payments;
 
 public class RefundPaymentsForEventCommandHandlerTests : BaseTest
 {
+    private readonly IOrderRepository _orderRepository = Substitute.For<IOrderRepository>();
     private readonly IEventRepository _eventRepository = Substitute.For<IEventRepository>();
     private readonly IPaymentRepository _paymentRepository = Substitute.For<IPaymentRepository>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
@@ -31,7 +32,7 @@ public class RefundPaymentsForEventCommandHandlerTests : BaseTest
     {
         var canceledEvent = Event.Create(Guid.NewGuid(), "Event A", "Desc", "Loc", DateTime.UtcNow.AddDays(1), null);
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
-        var order = Order.Create(customer, DateTime.UnixEpoch);
+        Order order = CreatePaidOrder(customer, 295m);
         // Mixed-event order: Event A had two lines totaling 175 (2x50 + 1x75), Event B had 120 -> total payment 295.
         var payment = Payment.Create(order, new PaymentTransactionId(Guid.NewGuid()), Money.Create(295m, "USD").Value, DateTime.UnixEpoch);
 
@@ -40,7 +41,8 @@ public class RefundPaymentsForEventCommandHandlerTests : BaseTest
         _paymentRepository.GetForEventWithLockAsync(canceledEvent, Arg.Any<CancellationToken>())
             .Returns([new EventPayment(payment, 175m)]);
 
-        var handler = new RefundPaymentsForEventCommandHandler(_eventRepository, _paymentRepository, Substitute.For<IDateTimeProvider>(), _unitOfWork);
+        var handler = new RefundPaymentsForEventCommandHandler(
+            _eventRepository, _paymentRepository, _orderRepository, Substitute.For<IDateTimeProvider>(), _unitOfWork);
 
         Result result = await handler.Handle(new RefundPaymentsForEventCommand(canceledEvent.Id), CancellationToken.None);
 
@@ -59,7 +61,7 @@ public class RefundPaymentsForEventCommandHandlerTests : BaseTest
     {
         var canceledEvent = Event.Create(Guid.NewGuid(), "Event A", "Desc", "Loc", DateTime.UtcNow.AddDays(1), null);
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
-        var order = Order.Create(customer, DateTime.UnixEpoch);
+        Order order = CreatePaidOrder(customer, 300m);
         var payment = Payment.Create(order, new PaymentTransactionId(Guid.NewGuid()), Money.Create(300m, "USD").Value, DateTime.UnixEpoch);
 
         _eventRepository.GetWithShareLockAsync(canceledEvent.Id, Arg.Any<CancellationToken>())
@@ -67,7 +69,8 @@ public class RefundPaymentsForEventCommandHandlerTests : BaseTest
         _paymentRepository.GetForEventWithLockAsync(canceledEvent, Arg.Any<CancellationToken>())
             .Returns([new EventPayment(payment, 100m)]);
 
-        var handler = new RefundPaymentsForEventCommandHandler(_eventRepository, _paymentRepository, Substitute.For<IDateTimeProvider>(), _unitOfWork);
+        var handler = new RefundPaymentsForEventCommandHandler(
+            _eventRepository, _paymentRepository, _orderRepository, Substitute.For<IDateTimeProvider>(), _unitOfWork);
 
         Result firstResult = await handler.Handle(new RefundPaymentsForEventCommand(canceledEvent.Id), CancellationToken.None);
         payment.ClearDomainEvents();
@@ -87,7 +90,7 @@ public class RefundPaymentsForEventCommandHandlerTests : BaseTest
     {
         var canceledEvent = Event.Create(Guid.NewGuid(), "Event A", "Desc", "Loc", DateTime.UtcNow.AddDays(1), null);
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
-        var order = Order.Create(customer, DateTime.UnixEpoch);
+        Order order = CreatePaidOrder(customer, 300m);
         var payment = Payment.Create(order, new PaymentTransactionId(Guid.NewGuid()), Money.Create(300m, "USD").Value, DateTime.UnixEpoch);
         payment.Refund(240m, DateTime.UnixEpoch);
         payment.ClearDomainEvents();
@@ -97,7 +100,8 @@ public class RefundPaymentsForEventCommandHandlerTests : BaseTest
         _paymentRepository.GetForEventWithLockAsync(canceledEvent, Arg.Any<CancellationToken>())
             .Returns([new EventPayment(payment, 100m)]);
 
-        var handler = new RefundPaymentsForEventCommandHandler(_eventRepository, _paymentRepository, Substitute.For<IDateTimeProvider>(), _unitOfWork);
+        var handler = new RefundPaymentsForEventCommandHandler(
+            _eventRepository, _paymentRepository, _orderRepository, Substitute.For<IDateTimeProvider>(), _unitOfWork);
 
         Result result = await handler.Handle(new RefundPaymentsForEventCommand(canceledEvent.Id), CancellationToken.None);
 
@@ -112,7 +116,7 @@ public class RefundPaymentsForEventCommandHandlerTests : BaseTest
     {
         var canceledEvent = Event.Create(Guid.NewGuid(), "Event A", "Desc", "Loc", DateTime.UtcNow.AddDays(1), null);
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
-        var order = Order.Create(customer, DateTime.UnixEpoch);
+        Order order = CreatePaidOrder(customer, 200m);
         var firstPayment = Payment.Create(order, new PaymentTransactionId(Guid.NewGuid()), Money.Create(100m, "USD").Value, DateTime.UnixEpoch);
         var secondPayment = Payment.Create(order, new PaymentTransactionId(Guid.NewGuid()), Money.Create(100m, "USD").Value, DateTime.UnixEpoch);
 
@@ -121,12 +125,26 @@ public class RefundPaymentsForEventCommandHandlerTests : BaseTest
         _paymentRepository.GetForEventWithLockAsync(canceledEvent, Arg.Any<CancellationToken>())
             .Returns([new EventPayment(firstPayment, 150m), new EventPayment(secondPayment, 150m)]);
 
-        var handler = new RefundPaymentsForEventCommandHandler(_eventRepository, _paymentRepository, Substitute.For<IDateTimeProvider>(), _unitOfWork);
+        var handler = new RefundPaymentsForEventCommandHandler(
+            _eventRepository, _paymentRepository, _orderRepository, Substitute.For<IDateTimeProvider>(), _unitOfWork);
 
         Result result = await handler.Handle(new RefundPaymentsForEventCommand(canceledEvent.Id), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         firstPayment.AmountRefunded.Should().Be(100m);
         secondPayment.AmountRefunded.Should().Be(50m);
+        order.Status.Should().Be(OrderStatus.PartiallyRefunded);
+    }
+
+    private Order CreatePaidOrder(Customer customer, decimal amount)
+    {
+        var order = Order.Create(customer, DateTime.UnixEpoch);
+        TicketType type = TicketType.Create(Guid.NewGuid(), Guid.NewGuid(), "GA", amount, "USD", 10).Value;
+        order.AddItem(type, TicketQuantity.Create(1).Value);
+        order.BeginPayment();
+        order.MarkAsPaid(Money.Create(amount, "USD").Value);
+        _orderRepository.GetByIdsWithLockAsync(Arg.Any<Guid[]>(), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<Guid, Order> { [order.Id] = order });
+        return order;
     }
 }
