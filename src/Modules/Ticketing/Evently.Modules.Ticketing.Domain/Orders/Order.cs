@@ -117,6 +117,12 @@ public sealed class Order : Entity
         return Result.Success();
     }
 
+    public Result MarkPaymentFailed() => Transition(OrderStatus.PaymentPending, OrderStatus.PaymentFailed);
+
+    public Result Cancel() => Transition(OrderStatus.Pending, OrderStatus.Canceled);
+
+    public Result Expire() => Transition(OrderStatus.Pending, OrderStatus.Expired);
+
     public Result IssueTickets()
     {
         if (TicketsIssued)
@@ -128,6 +134,17 @@ public sealed class Order : Entity
 
         Raise(new OrderTicketsIssuedDomainEvent(Id));
 
+        return Result.Success();
+    }
+
+    private Result Transition(OrderStatus expected, OrderStatus next)
+    {
+        if (Status != expected)
+        {
+            return Result.Failure(OrderErrors.InvalidStatus);
+        }
+
+        Status = next;
         return Result.Success();
     }
 }

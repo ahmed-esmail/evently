@@ -50,6 +50,37 @@ public class OrderTests : BaseTest
         _order.MarkAsPaid(Total).IsSuccess.Should().BeTrue();
         _order.Status.Should().Be(OrderStatus.Paid);
         _order.MarkAsPaid(Total).Error.Should().Be(OrderErrors.InvalidStatus);
+        _order.Cancel().Error.Should().Be(OrderErrors.InvalidStatus);
+        _order.Expire().Error.Should().Be(OrderErrors.InvalidStatus);
+        _order.MarkPaymentFailed().Error.Should().Be(OrderErrors.InvalidStatus);
     }
 
+    [Theory]
+    [InlineData(OrderStatus.Canceled)]
+    [InlineData(OrderStatus.Expired)]
+    [InlineData(OrderStatus.PaymentFailed)]
+    public void UnpaidTerminalOrders_ShouldRejectFurtherChanges(OrderStatus status)
+    {
+        _order.AddItem(_type, Two);
+        if (status == OrderStatus.PaymentFailed)
+        {
+            _order.BeginPayment();
+            _order.MarkPaymentFailed().IsSuccess.Should().BeTrue();
+        }
+        else if (status == OrderStatus.Expired)
+        {
+            _order.Expire().IsSuccess.Should().BeTrue();
+        }
+        else
+        {
+            _order.Cancel().IsSuccess.Should().BeTrue();
+        }
+
+        _order.ClearDomainEvents();
+        _order.AddItem(_type, Two).IsFailure.Should().BeTrue();
+        _order.BeginPayment().IsFailure.Should().BeTrue();
+        _order.MarkAsPaid(Total).IsFailure.Should().BeTrue();
+        _order.Status.Should().Be(status);
+        _order.DomainEvents.Should().BeEmpty();
+    }
 }
