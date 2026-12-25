@@ -17,7 +17,7 @@ internal sealed class ArchiveTicketsForEventCommandHandler(
     {
         await using IUnitOfWorkTransaction transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
 
-        Event? @event = await eventRepository.GetAsync(request.EventId, cancellationToken);
+        Event? @event = await eventRepository.GetWithLockAsync(request.EventId, cancellationToken);
 
         if (@event is null)
         {
