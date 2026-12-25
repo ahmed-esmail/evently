@@ -22,9 +22,10 @@ internal sealed class PaymentRepository(TicketingDbContext context) : IPaymentRe
                 WHERE id = {id}
                 FOR UPDATE
                 """)
+            .AsNoTracking()
             .ToListAsync(cancellationToken);
 
-        return payments.SingleOrDefault();
+        return payments.Select(p => context.TrackLocked(p, p.Id)).SingleOrDefault();
     }
 
     public async Task<IReadOnlyCollection<EventPayment>> GetForEventWithLockAsync(
@@ -45,6 +46,7 @@ internal sealed class PaymentRepository(TicketingDbContext context) : IPaymentRe
                 ORDER BY p.id
                 FOR UPDATE
                 """)
+            .AsNoTracking()
             .ToListAsync(cancellationToken);
 
         if (payments.Count == 0)
@@ -52,6 +54,7 @@ internal sealed class PaymentRepository(TicketingDbContext context) : IPaymentRe
             return [];
         }
 
+        payments = payments.Select(p => context.TrackLocked(p, p.Id)).ToList();
         Guid[] paymentIds = payments.Select(p => p.Id).ToArray();
         Guid[] orderIds = payments.Select(p => p.OrderId).Distinct().ToArray();
 

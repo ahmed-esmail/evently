@@ -14,6 +14,7 @@ using Evently.Modules.Ticketing.Infrastructure.Orders;
 using Evently.Modules.Ticketing.Infrastructure.Payments;
 using Evently.Modules.Ticketing.Infrastructure.Tickets;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace Evently.Modules.Ticketing.Infrastructure.Database;
 
@@ -35,6 +36,21 @@ public sealed class TicketingDbContext(DbContextOptions<TicketingDbContext> opti
     internal DbSet<Payment> Payments { get; set; }
 
     internal DbSet<PaymentEventRefund> PaymentEventRefunds { get; set; }
+
+    // EF identity resolution can otherwise return pre-lock values from an earlier command in this scope.
+    internal TEntity TrackLocked<TEntity>(TEntity snapshot, Guid id)
+        where TEntity : class
+    {
+        EntityEntry<TEntity>? tracked = Set<TEntity>().Local.FindEntry(id);
+        if (tracked is null)
+        {
+            return Attach(snapshot).Entity;
+        }
+
+        tracked.CurrentValues.SetValues(snapshot);
+        tracked.OriginalValues.SetValues(snapshot);
+        return tracked.Entity;
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
