@@ -45,6 +45,26 @@ flowchart LR
 - **Presentation**: Thin Minimal API endpoints implementing `IEndpoint`, permission constants, and MassTransit integration event consumers.
 - **IntegrationEvents**: Immutable public event contracts published across module boundaries.
 
+### Order lifecycle
+
+Ticketing accepts items only while an order is `Pending`. Each item captures its price and currency at checkout. Quantities are positive whole numbers. Starting payment freezes the order and returns the total to charge.
+
+| From | Allowed next states | Condition |
+| --- | --- | --- |
+| Pending | PaymentPending | The order contains at least one item. |
+| Pending | Canceled, Expired | Payment has not started. |
+| PaymentPending | Paid | The gateway returns a transaction identifier and the exact amount and currency. |
+| PaymentPending | PaymentFailed | The payment attempt failed. |
+| Paid, PartiallyRefunded | PartiallyRefunded, Refunded | The cumulative refund across all payments is positive and at most the order total. |
+
+The current synchronous checkout commits a paid order and its payment together. A failed checkout rolls back. Expiration, cancellation of pending orders, and payment failure are domain transitions without a background reservation workflow.
+
+Ticket issuance is tracked separately by `TicketsIssued`. An order can receive tickets once while paid or partially refunded. If cancellation wins the race with issuance, only active events receive tickets. A delayed issuance command for a fully refunded order creates no tickets. A refund after issuance preserves the issuance history.
+
+Refunds lock payment rows first, then order rows in a consistent order. Manual refunds read sibling payment balances after locking the order. This keeps concurrent refunds on split payments from leaving a fully refunded order marked as partially refunded.
+
+Existing order status numbers and database columns are unchanged. Deployments with historical refunds should reconcile the order status against payment balances before replaying old issuance messages.
+
 ---
 
 ## 3. Data Architecture & Schema Isolation
