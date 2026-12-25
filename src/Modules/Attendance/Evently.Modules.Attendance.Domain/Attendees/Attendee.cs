@@ -34,7 +34,7 @@ public sealed class Attendee : Entity
         LastName = lastName;
     }
 
-    public Result CheckIn(Ticket ticket)
+    public Result CheckIn(Ticket ticket, DateTime utcNow)
     {
         if (Id != ticket.AttendeeId)
         {
@@ -50,7 +50,7 @@ public sealed class Attendee : Entity
             return Result.Failure(TicketErrors.DuplicateCheckIn);
         }
 
-        ticket.MarkAsUsed();
+        ticket.MarkAsUsed(utcNow);
 
         Raise(new AttendeeCheckedInDomainEvent(Id, ticket.EventId));
 

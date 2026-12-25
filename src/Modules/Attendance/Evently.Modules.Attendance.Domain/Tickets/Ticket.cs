@@ -35,9 +35,9 @@ public sealed class Ticket : Entity
         return ticket;
     }
 
-    internal void MarkAsUsed()
+    internal void MarkAsUsed(DateTime utcNow)
     {
-        UsedAtUtc = DateTime.UtcNow;
+        UsedAtUtc = utcNow;
 
         Raise(new TicketUsedDomainEvent(Id));
     }
