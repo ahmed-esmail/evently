@@ -34,8 +34,8 @@ public class CreateTicketBatchCommandHandlerTests : BaseTest
         canceledEvent.Cancel();
         var activeEvent = Event.Create(Guid.NewGuid(), "Event B", "Desc", "Loc", DateTime.UtcNow.AddDays(2), null);
 
-        var canceledTicketType = TicketType.Create(Guid.NewGuid(), canceledEvent.Id, "VIP", 100m, "USD", 10m);
-        var activeTicketType = TicketType.Create(Guid.NewGuid(), activeEvent.Id, "GA", 50m, "USD", 10m);
+        TicketType canceledTicketType = TicketType.Create(Guid.NewGuid(), canceledEvent.Id, "VIP", 100m, "USD", 10m).Value;
+        TicketType activeTicketType = TicketType.Create(Guid.NewGuid(), activeEvent.Id, "GA", 50m, "USD", 10m).Value;
 
         var order = Order.Create(customer);
         order.AddItem(canceledTicketType, 2m, 100m, "USD");
@@ -76,7 +76,7 @@ public class CreateTicketBatchCommandHandlerTests : BaseTest
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
         var canceledEvent = Event.Create(Guid.NewGuid(), "Event A", "Desc", "Loc", DateTime.UtcNow.AddDays(1), null);
         canceledEvent.Cancel();
-        var canceledTicketType = TicketType.Create(Guid.NewGuid(), canceledEvent.Id, "VIP", 100m, "USD", 10m);
+        TicketType canceledTicketType = TicketType.Create(Guid.NewGuid(), canceledEvent.Id, "VIP", 100m, "USD", 10m).Value;
 
         var order = Order.Create(customer);
         order.AddItem(canceledTicketType, 2m, 100m, "USD");

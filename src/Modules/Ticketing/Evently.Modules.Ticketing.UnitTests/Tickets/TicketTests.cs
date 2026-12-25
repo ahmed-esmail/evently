@@ -31,13 +31,13 @@ public class TicketTests : BaseTest
             startsAtUtc,
             null);
 
-        var ticketType = TicketType.Create(
+        TicketType ticketType = TicketType.Create(
             Guid.NewGuid(),
             @event.Id,
             Faker.Name.FirstName(),
-            Faker.Random.Decimal(),
-            Faker.Random.String(3),
-            Faker.Random.Decimal());
+            25m,
+            "USD",
+            10m).Value;
 
         //Act
         Result<Ticket> result = Ticket.Create(
@@ -72,13 +72,13 @@ public class TicketTests : BaseTest
             startsAtUtc,
             null);
 
-        var ticketType = TicketType.Create(
+        TicketType ticketType = TicketType.Create(
             Guid.NewGuid(),
             @event.Id,
             Faker.Name.FirstName(),
-            Faker.Random.Decimal(),
-            Faker.Random.String(3),
-            Faker.Random.Decimal());
+            25m,
+            "USD",
+            10m).Value;
 
         Result<Ticket> result = Ticket.Create(
             order,

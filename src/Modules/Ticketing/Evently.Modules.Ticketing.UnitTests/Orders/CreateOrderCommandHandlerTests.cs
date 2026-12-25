@@ -40,8 +40,8 @@ public class CreateOrderCommandHandlerTests : BaseTest
         canceledEvent.Cancel();
         var activeEvent = Event.Create(Guid.NewGuid(), "Active Event", "Desc", "Loc", DateTime.UtcNow.AddDays(2), null);
 
-        var canceledTicketType = TicketType.Create(Guid.NewGuid(), canceledEvent.Id, "VIP", 100m, "USD", 10m);
-        var activeTicketType = TicketType.Create(Guid.NewGuid(), activeEvent.Id, "GA", 50m, "USD", 10m);
+        TicketType canceledTicketType = TicketType.Create(Guid.NewGuid(), canceledEvent.Id, "VIP", 100m, "USD", 10m).Value;
+        TicketType activeTicketType = TicketType.Create(Guid.NewGuid(), activeEvent.Id, "GA", 50m, "USD", 10m).Value;
 
         var staleCart = Cart.CreateDefault(customer.Id);
         staleCart.Items.Add(new CartItem { TicketTypeId = canceledTicketType.Id, Quantity = 1m, Price = 100m, Currency = "USD" });
@@ -83,7 +83,7 @@ public class CreateOrderCommandHandlerTests : BaseTest
     {
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
         var activeEvent = Event.Create(Guid.NewGuid(), "Active Event", "Desc", "Loc", DateTime.UtcNow.AddDays(2), null);
-        var ticketType = TicketType.Create(Guid.NewGuid(), activeEvent.Id, "GA", 50m, "USD", 10m);
+        TicketType ticketType = TicketType.Create(Guid.NewGuid(), activeEvent.Id, "GA", 50m, "USD", 10m).Value;
 
         var cart = Cart.CreateDefault(customer.Id);
         cart.Items.Add(new CartItem { TicketTypeId = ticketType.Id, Quantity = 2m, Price = 50m, Currency = "USD" });

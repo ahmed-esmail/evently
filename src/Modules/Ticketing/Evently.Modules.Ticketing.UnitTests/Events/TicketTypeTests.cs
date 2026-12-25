@@ -25,9 +25,9 @@ public class TicketTypeTests : BaseTest
             Guid.NewGuid(),
             @event.Id,
             Faker.Name.FirstName(),
-            Faker.Random.Decimal(),
-            Faker.Random.String(3),
-            Faker.Random.Decimal());
+            25m,
+            "USD",
+            10m);
 
         //Assert
         result.Value.Should().NotBeNull();
@@ -46,17 +46,17 @@ public class TicketTypeTests : BaseTest
             startsAtUtc,
             null);
 
-        decimal quantity = Faker.Random.Decimal();
-        var ticketType = TicketType.Create(
+        decimal quantity = 10m;
+        Result<TicketType> ticketType = TicketType.Create(
             Guid.NewGuid(),
             @event.Id,
             Faker.Name.FirstName(),
-            Faker.Random.Decimal(),
-            Faker.Random.String(3),
+            25m,
+            "USD",
             quantity);
 
         //Act
-        Result result = ticketType.UpdateQuantity(quantity + 1);
+        Result result = ticketType.Value.UpdateQuantity(quantity + 1);
 
         //Assert
         result.Error.Should().Be(TicketTypeErrors.NotEnoughQuantity(quantity));
@@ -75,13 +75,13 @@ public class TicketTypeTests : BaseTest
             startsAtUtc,
             null);
 
-        decimal quantity = Faker.Random.Decimal();
+        decimal quantity = 10m;
         Result<TicketType> ticketType = TicketType.Create(
             Guid.NewGuid(),
             @event.Id,
             Faker.Name.FirstName(),
-            Faker.Random.Decimal(),
-            Faker.Random.String(3),
+            25m,
+            "USD",
             quantity);
 
         //Act

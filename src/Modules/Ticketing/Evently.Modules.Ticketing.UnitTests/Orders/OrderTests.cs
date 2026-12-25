@@ -78,7 +78,7 @@ public class OrderTests : BaseTest
     {
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
         var order = Order.Create(customer);
-        var ticketType = TicketType.Create(Guid.NewGuid(), Guid.NewGuid(), "VIP", 100m, "USD", 10m);
+        TicketType ticketType = TicketType.Create(Guid.NewGuid(), Guid.NewGuid(), "VIP", 100m, "USD", 10m).Value;
 
         Result result = order.AddItem(ticketType, 0.01m, 100m, "USD");
 
@@ -91,8 +91,8 @@ public class OrderTests : BaseTest
     {
         var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
         var order = Order.Create(customer);
-        var usdTicket = TicketType.Create(Guid.NewGuid(), Guid.NewGuid(), "USD Ticket", 50m, "USD", 10m);
-        var eurTicket = TicketType.Create(Guid.NewGuid(), Guid.NewGuid(), "EUR Ticket", 50m, "EUR", 10m);
+        TicketType usdTicket = TicketType.Create(Guid.NewGuid(), Guid.NewGuid(), "USD Ticket", 50m, "USD", 10m).Value;
+        TicketType eurTicket = TicketType.Create(Guid.NewGuid(), Guid.NewGuid(), "EUR Ticket", 50m, "EUR", 10m).Value;
 
         Result first = order.AddItem(usdTicket, 1m, 50m, "USD");
         Result second = order.AddItem(eurTicket, 1m, 50m, "EUR");
