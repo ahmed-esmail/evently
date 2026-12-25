@@ -33,9 +33,11 @@ public sealed class Event : Entity
         DateTime startsAtUtc,
         DateTime? endsAtUtc)
     {
-        if (endsAtUtc.HasValue && endsAtUtc < startsAtUtc)
+        Result<EventPeriod> period = EventPeriod.Create(startsAtUtc, endsAtUtc);
+
+        if (period.IsFailure)
         {
-            return Result.Failure<Event>(EventErrors.EndDatePrecedesStartDate);
+            return Result.Failure<Event>(period.Error);
         }
 
         var @event = new Event
@@ -45,8 +47,8 @@ public sealed class Event : Entity
             Title = title,
             Description = description,
             Location = location,
-            StartsAtUtc = startsAtUtc,
-            EndsAtUtc = endsAtUtc,
+            StartsAtUtc = period.Value.StartsAtUtc,
+            EndsAtUtc = period.Value.EndsAtUtc,
             Status = EventStatus.Draft
         };
 
