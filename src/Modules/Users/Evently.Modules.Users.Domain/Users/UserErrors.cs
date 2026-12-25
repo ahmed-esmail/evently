@@ -4,6 +4,8 @@ namespace Evently.Modules.Users.Domain.Users;
 
 public static class UserErrors
 {
+    public static readonly Error InvalidEmail = Error.Problem("Users.InvalidEmail", "Enter a valid email address.");
+
     public static Error NotFound(Guid userId) =>
         Error.NotFound("Users.NotFound", $"The user with the identifier {userId} not found");
 

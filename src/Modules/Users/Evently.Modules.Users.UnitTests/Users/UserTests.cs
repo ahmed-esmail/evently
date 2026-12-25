@@ -6,6 +6,16 @@ namespace Evently.Modules.Users.UnitTests.Users;
 
 public class UserTests : BaseTest
 {
+    [Theory]
+    [InlineData("")]
+    [InlineData("not-an-address")]
+    [InlineData("Display Name <user@example.com>")]
+    [InlineData("one@example.com,two@example.com")]
+    public void Email_ShouldRejectInvalidOrMultipleAddresses(string address)
+    {
+        Email.Create(address).Error.Should().Be(UserErrors.InvalidEmail);
+    }
+
     [Fact]
     public void Create_ShouldReturnUser()
     {
