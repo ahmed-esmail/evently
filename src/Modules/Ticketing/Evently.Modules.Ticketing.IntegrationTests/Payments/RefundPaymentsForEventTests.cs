@@ -8,6 +8,7 @@ using Evently.Modules.Ticketing.Application.Orders.CreateOrder;
 using Evently.Modules.Ticketing.Application.Payments.RefundPayment;
 using Evently.Modules.Ticketing.Application.Payments.RefundPaymentsForEvent;
 using Evently.Modules.Ticketing.Application.TicketTypes.UpdateTicketTypePrice;
+using Evently.Modules.Ticketing.Application.Tickets.CreateTicketBatch;
 using Evently.Modules.Ticketing.Domain.Orders;
 using Evently.Modules.Ticketing.Domain.Payments;
 using Evently.Modules.Ticketing.IntegrationTests.Abstractions;
@@ -196,6 +197,32 @@ public class RefundPaymentsForEventTests : BaseIntegrationTest
         payment.Status.Should().Be(OrderStatus.Refunded);
         (await CountEventRefundRowsAsync(payment.Id)).Should().Be(2);
         (await CountPaymentRefundOutboxEventsAsync(payment.Id)).Should().Be(2);
+    }
+
+    [Fact]
+    public async Task FullManualRefundInAnotherScope_ShouldBlockDelayedIssuanceForAnActiveEvent()
+    {
+        Guid customerId = await Sender.CreateCustomerAsync(Guid.NewGuid());
+        var ticketTypeId = Guid.NewGuid();
+        await Sender.CreateEventWithTicketTypesAsync(Guid.NewGuid(), (ticketTypeId, 50m, 10m));
+        (await Sender.Send(new AddItemToCartCommand(customerId, ticketTypeId, 1m))).IsSuccess.Should().BeTrue();
+        (await Sender.Send(new CreateOrderCommand(customerId))).IsSuccess.Should().BeTrue();
+
+        PaymentRow payment = await GetSinglePaymentForCustomerAsync(customerId);
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ISender refundSender = scope.ServiceProvider.GetRequiredService<ISender>();
+        (await refundSender.Send(new RefundPaymentCommand(payment.Id, 50m))).IsSuccess.Should().BeTrue();
+        (await GetSinglePaymentForCustomerAsync(customerId)).Status.Should().Be(OrderStatus.Refunded);
+
+        IDbConnectionFactory factory = scope.ServiceProvider.GetRequiredService<IDbConnectionFactory>();
+        await using DbConnection connection = await factory.OpenConnectionAsync();
+        Guid orderId = await connection.QuerySingleAsync<Guid>(
+            "SELECT order_id FROM ticketing.payments WHERE id = @Id", new { payment.Id });
+
+        (await Sender.Send(new CreateTicketBatchCommand(orderId))).IsSuccess.Should().BeTrue();
+        int count = await connection.ExecuteScalarAsync<int>(
+            "SELECT COUNT(*) FROM ticketing.tickets WHERE order_id = @OrderId", new { OrderId = orderId });
+        count.Should().Be(0);
     }
 
     private async Task<PaymentRow> GetSinglePaymentForCustomerAsync(Guid customerId)
