@@ -113,6 +113,7 @@ public class CreateOrderTests : BaseIntegrationTest
 
         // Cancel one event before delayed CreateTicketBatchCommand runs.
         (await Sender.Send(new CancelEventCommand(canceledEventId))).IsSuccess.Should().BeTrue();
+        (await Sender.Send(new RefundPaymentsForEventCommand(canceledEventId))).IsSuccess.Should().BeTrue();
 
         Result issueResult = await Sender.Send(new CreateTicketBatchCommand(orderId));
         issueResult.IsSuccess.Should().BeTrue();
