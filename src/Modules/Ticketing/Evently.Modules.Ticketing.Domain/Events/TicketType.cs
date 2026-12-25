@@ -69,14 +69,14 @@ public sealed class TicketType : Entity
         return Result.Success();
     }
 
-    public Result UpdateQuantity(decimal quantity)
+    public Result UpdateQuantity(TicketQuantity quantity)
     {
-        if (AvailableQuantity < quantity)
+        if (AvailableQuantity < quantity.Count)
         {
             return Result.Failure(TicketTypeErrors.NotEnoughQuantity(AvailableQuantity));
         }
 
-        AvailableQuantity -= quantity;
+        AvailableQuantity -= quantity.Count;
 
         if (AvailableQuantity == 0)
         {

@@ -1,4 +1,5 @@
 ﻿using Evently.Common.Domain;
+using Evently.Modules.Ticketing.Domain;
 using Evently.Modules.Ticketing.Domain.Events;
 using Evently.Modules.Ticketing.UnitTests.Abstractions;
 using FluentAssertions;
@@ -56,7 +57,7 @@ public class TicketTypeTests : BaseTest
             quantity);
 
         //Act
-        Result result = ticketType.Value.UpdateQuantity(quantity + 1);
+        Result result = ticketType.Value.UpdateQuantity(TicketQuantity.Create(quantity + 1).Value);
 
         //Assert
         result.Error.Should().Be(TicketTypeErrors.NotEnoughQuantity(quantity));
@@ -85,7 +86,7 @@ public class TicketTypeTests : BaseTest
             quantity);
 
         //Act
-        ticketType.Value.UpdateQuantity(quantity);
+        ticketType.Value.UpdateQuantity(TicketQuantity.Create(quantity).Value);
 
         //Assert
         TicketTypeSoldOutDomainEvent domainEvent = AssertDomainEventWasPublished<TicketTypeSoldOutDomainEvent>(ticketType.Value);

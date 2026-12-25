@@ -4,6 +4,7 @@ using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Application.Abstractions.Data;
 using Evently.Modules.Ticketing.Application.Abstractions.Payments;
 using Evently.Modules.Ticketing.Application.Carts;
+using Evently.Modules.Ticketing.Domain;
 using Evently.Modules.Ticketing.Domain.Customers;
 using Evently.Modules.Ticketing.Domain.Events;
 using Evently.Modules.Ticketing.Domain.Orders;
@@ -82,7 +83,13 @@ internal sealed class CreateOrderCommandHandler(
                 return Result.Failure(EventErrors.Canceled(@event.Id));
             }
 
-            Result result = ticketType.UpdateQuantity(cartItem.Quantity);
+            Result<TicketQuantity> quantity = TicketQuantity.Create(cartItem.Quantity);
+            if (quantity.IsFailure)
+            {
+                return Result.Failure(OrderErrors.InvalidQuantity);
+            }
+
+            Result result = ticketType.UpdateQuantity(quantity.Value);
 
             if (result.IsFailure)
             {
