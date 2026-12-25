@@ -1,8 +1,10 @@
-﻿namespace Evently.Modules.Ticketing.Application.Abstractions.Payments;
+﻿using Evently.Modules.Ticketing.Domain.Payments;
+
+namespace Evently.Modules.Ticketing.Application.Abstractions.Payments;
 
 public interface IPaymentService
 {
     Task<PaymentResponse> ChargeAsync(decimal amount, string currency);
 
-    Task RefundAsync(Guid transactionId, decimal amount);
+    Task RefundAsync(PaymentTransactionId transactionId, decimal amount);
 }

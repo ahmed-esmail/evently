@@ -11,6 +11,6 @@ internal sealed class PaymentPartiallyRefundedDomainEventHandler(IPaymentService
         PaymentPartiallyRefundedDomainEvent domainEvent,
         CancellationToken cancellationToken = default)
     {
-        await paymentService.RefundAsync(domainEvent.TransactionId, domainEvent.RefundAmount);
+        await paymentService.RefundAsync(new PaymentTransactionId(domainEvent.TransactionId), domainEvent.RefundAmount);
     }
 }
