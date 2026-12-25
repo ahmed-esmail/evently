@@ -10,12 +10,14 @@ namespace Evently.Modules.Ticketing.IntegrationTests.Abstractions;
 public abstract class BaseIntegrationTest : IDisposable
 {
     protected static readonly Faker Faker = new();
+    protected readonly IntegrationTestWebAppFactory Factory;
     private readonly IServiceScope _scope;
     protected readonly ISender Sender;
     protected readonly TicketingDbContext DbContext;
 
     protected BaseIntegrationTest(IntegrationTestWebAppFactory factory)
     {
+        Factory = factory;
         _scope = factory.Services.CreateScope();
         Sender = _scope.ServiceProvider.GetRequiredService<ISender>();
         DbContext = _scope.ServiceProvider.GetRequiredService<TicketingDbContext>();
@@ -35,6 +37,7 @@ public abstract class BaseIntegrationTest : IDisposable
             DELETE FROM ticketing.orders;
             DELETE FROM ticketing.order_items;
             DELETE FROM ticketing.tickets;
+            DELETE FROM ticketing.payment_event_refunds;
             DELETE FROM ticketing.payments;
             """);
     }

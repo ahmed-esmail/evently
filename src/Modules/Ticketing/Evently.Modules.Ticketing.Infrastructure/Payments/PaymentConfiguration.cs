@@ -13,6 +13,13 @@ internal sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
 
         builder.HasOne<Order>().WithMany().HasForeignKey(p => p.OrderId);
 
+        builder.HasMany(p => p.EventRefunds)
+            .WithOne()
+            .HasForeignKey(r => r.PaymentId);
+
+        builder.Navigation(p => p.EventRefunds)
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+
         builder.HasIndex(p => p.TransactionId).IsUnique();
     }
 }

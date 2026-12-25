@@ -1,0 +1,131 @@
+using Evently.Common.Application.Data;
+using Evently.Common.Domain;
+using Evently.Modules.Ticketing.Application.Abstractions.Data;
+using Evently.Modules.Ticketing.Application.Tickets.CreateTicketBatch;
+using Evently.Modules.Ticketing.Domain.Customers;
+using Evently.Modules.Ticketing.Domain.Events;
+using Evently.Modules.Ticketing.Domain.Orders;
+using Evently.Modules.Ticketing.Domain.Tickets;
+using Evently.Modules.Ticketing.UnitTests.Abstractions;
+using FluentAssertions;
+using NSubstitute;
+
+namespace Evently.Modules.Ticketing.UnitTests.Tickets;
+
+public class CreateTicketBatchCommandHandlerTests : BaseTest
+{
+    private readonly IOrderRepository _orderRepository = Substitute.For<IOrderRepository>();
+    private readonly IEventRepository _eventRepository = Substitute.For<IEventRepository>();
+    private readonly ITicketTypeRepository _ticketTypeRepository = Substitute.For<ITicketTypeRepository>();
+    private readonly ITicketRepository _ticketRepository = Substitute.For<ITicketRepository>();
+    private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
+    private readonly IUnitOfWorkTransaction _transaction = Substitute.For<IUnitOfWorkTransaction>();
+
+    public CreateTicketBatchCommandHandlerTests()
+    {
+        _unitOfWork.BeginTransactionAsync(Arg.Any<CancellationToken>()).Returns(_transaction);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldIssueOnlyNonCanceledEventTickets_WhenOneEventInMixedOrderWasCanceledBeforeIssuance()
+    {
+        var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
+        var canceledEvent = Event.Create(Guid.NewGuid(), "Event A", "Desc", "Loc", DateTime.UtcNow.AddDays(1), null);
+        canceledEvent.Cancel();
+        var activeEvent = Event.Create(Guid.NewGuid(), "Event B", "Desc", "Loc", DateTime.UtcNow.AddDays(2), null);
+
+        var canceledTicketType = TicketType.Create(Guid.NewGuid(), canceledEvent.Id, "VIP", 100m, "USD", 10m);
+        var activeTicketType = TicketType.Create(Guid.NewGuid(), activeEvent.Id, "GA", 50m, "USD", 10m);
+
+        var order = Order.Create(customer);
+        order.AddItem(canceledTicketType, 2m, 100m, "USD");
+        order.AddItem(activeTicketType, 3m, 50m, "USD");
+
+        List<Ticket> insertedTickets = [];
+        _orderRepository.GetWithLockAsync(order.Id, Arg.Any<CancellationToken>()).Returns(order);
+        _eventRepository.GetForTicketTypesWithShareLockAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>())
+            .Returns([canceledEvent, activeEvent]);
+        _ticketTypeRepository.GetAsync(canceledTicketType.Id, Arg.Any<CancellationToken>()).Returns(canceledTicketType);
+        _ticketTypeRepository.GetAsync(activeTicketType.Id, Arg.Any<CancellationToken>()).Returns(activeTicketType);
+        _ticketRepository.When(r => r.InsertRange(Arg.Any<IEnumerable<Ticket>>()))
+            .Do(callInfo => insertedTickets.AddRange(callInfo.Arg<IEnumerable<Ticket>>()));
+
+        var handler = new CreateTicketBatchCommandHandler(
+            _orderRepository,
+            _eventRepository,
+            _ticketTypeRepository,
+            _ticketRepository,
+            _unitOfWork);
+
+        Result result = await handler.Handle(new CreateTicketBatchCommand(order.Id), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        order.TicketsIssued.Should().BeTrue();
+        insertedTickets.Should().HaveCount(3);
+        insertedTickets.Should().OnlyContain(t => t.EventId == activeEvent.Id && t.TicketTypeId == activeTicketType.Id);
+        AssertDomainEventWasPublished<OrderTicketsIssuedDomainEvent>(order).OrderId.Should().Be(order.Id);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _transaction.Received(1).CommitAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldNotIssueAnyTickets_WhenAllEventsInOrderWereCanceledBeforeIssuance()
+    {
+        var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
+        var canceledEvent = Event.Create(Guid.NewGuid(), "Event A", "Desc", "Loc", DateTime.UtcNow.AddDays(1), null);
+        canceledEvent.Cancel();
+        var canceledTicketType = TicketType.Create(Guid.NewGuid(), canceledEvent.Id, "VIP", 100m, "USD", 10m);
+
+        var order = Order.Create(customer);
+        order.AddItem(canceledTicketType, 2m, 100m, "USD");
+        order.ClearDomainEvents();
+
+        _orderRepository.GetWithLockAsync(order.Id, Arg.Any<CancellationToken>()).Returns(order);
+        _eventRepository.GetForTicketTypesWithShareLockAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(),
+                Arg.Any<CancellationToken>())
+            .Returns([canceledEvent]);
+        _ticketTypeRepository.GetAsync(canceledTicketType.Id, Arg.Any<CancellationToken>()).Returns(canceledTicketType);
+
+        var handler = new CreateTicketBatchCommandHandler(
+            _orderRepository,
+            _eventRepository,
+            _ticketTypeRepository,
+            _ticketRepository,
+            _unitOfWork);
+
+        Result result = await handler.Handle(new CreateTicketBatchCommand(order.Id), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        order.TicketsIssued.Should().BeFalse();
+        order.DomainEvents.Should().BeEmpty();
+        _ticketRepository.DidNotReceive().InsertRange(Arg.Any<IEnumerable<Ticket>>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _transaction.Received(1).CommitAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnFailure_WhenOrderTicketsWereAlreadyIssued()
+    {
+        var customer = Customer.Create(Guid.NewGuid(), Faker.Internet.Email(), Faker.Name.FirstName(), Faker.Name.LastName());
+        var order = Order.Create(customer);
+        order.IssueTickets();
+
+        _orderRepository.GetWithLockAsync(order.Id, Arg.Any<CancellationToken>()).Returns(order);
+
+        var handler = new CreateTicketBatchCommandHandler(
+            _orderRepository,
+            _eventRepository,
+            _ticketTypeRepository,
+            _ticketRepository,
+            _unitOfWork);
+
+        Result result = await handler.Handle(new CreateTicketBatchCommand(order.Id), CancellationToken.None);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be(OrderErrors.TicketsAlreadyIssues);
+        await _transaction.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
+    }
+}

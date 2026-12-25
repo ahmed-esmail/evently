@@ -6,7 +6,11 @@ public interface IPaymentRepository
 {
     Task<Payment?> GetAsync(Guid id, CancellationToken cancellationToken = default);
 
-    Task<IEnumerable<Payment>> GetForEventAsync(Event @event, CancellationToken cancellationToken = default);
+    Task<Payment?> GetWithLockAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyCollection<EventPayment>> GetForEventWithLockAsync(
+        Event @event,
+        CancellationToken cancellationToken = default);
 
     void Insert(Payment payment);
 }

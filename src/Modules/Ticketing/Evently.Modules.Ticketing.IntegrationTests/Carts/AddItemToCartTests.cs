@@ -1,5 +1,6 @@
-﻿using Evently.Common.Domain;
+using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Application.Carts.AddItemToCart;
+using Evently.Modules.Ticketing.Application.Events.CancelEvent;
 using Evently.Modules.Ticketing.Domain.Customers;
 using Evently.Modules.Ticketing.Domain.Events;
 using Evently.Modules.Ticketing.IntegrationTests.Abstractions;
@@ -23,7 +24,7 @@ public class AddItemToCartTests : BaseIntegrationTest
         var command = new AddItemToCartCommand(
             Guid.NewGuid(),
             Guid.NewGuid(),
-            Faker.Random.Decimal());
+            Quantity);
 
         //Act
         Result result = await Sender.Send(command);
@@ -41,7 +42,7 @@ public class AddItemToCartTests : BaseIntegrationTest
         var command = new AddItemToCartCommand(
             customerId,
             Guid.NewGuid(),
-            Faker.Random.Decimal());
+            Quantity);
 
         //Act
         Result result = await Sender.Send(command);
@@ -93,5 +94,29 @@ public class AddItemToCartTests : BaseIntegrationTest
 
         //Assert
         result.IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Should_ReturnFailure_WhenEventIsCanceled()
+    {
+        //Arrange
+        Guid customerId = await Sender.CreateCustomerAsync(Guid.NewGuid());
+        var eventId = Guid.NewGuid();
+        var ticketTypeId = Guid.NewGuid();
+
+        await Sender.CreateEventWithTicketTypeAsync(eventId, ticketTypeId, Quantity);
+        (await Sender.Send(new CancelEventCommand(eventId))).IsSuccess.Should().BeTrue();
+
+        var command = new AddItemToCartCommand(
+            customerId,
+            ticketTypeId,
+            1m);
+
+        //Act
+        Result result = await Sender.Send(command);
+
+        //Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be(EventErrors.Canceled(eventId));
     }
 }

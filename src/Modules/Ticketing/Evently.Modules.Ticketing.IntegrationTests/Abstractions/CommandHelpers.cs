@@ -32,22 +32,36 @@ internal static class CommandHelpers
     {
         var faker = new Faker();
 
-        var ticketType = new CreateEventCommand.TicketTypeRequest(
-            ticketTypeId,
+        await sender.CreateEventWithTicketTypesAsync(
             eventId,
-            faker.Music.Genre(),
-            faker.Random.Decimal(),
-            "USD",
-            quantity);
+            (ticketTypeId, faker.Random.Decimal(10, 100), quantity));
+    }
+
+    internal static async Task CreateEventWithTicketTypesAsync(
+        this ISender sender,
+        Guid eventId,
+        params (Guid TicketTypeId, decimal Price, decimal Quantity)[] ticketTypes)
+    {
+        var faker = new Faker();
+
+        var requests = ticketTypes
+            .Select(t => new CreateEventCommand.TicketTypeRequest(
+                t.TicketTypeId,
+                eventId,
+                faker.Music.Genre(),
+                t.Price,
+                "USD",
+                t.Quantity))
+            .ToList();
 
         Result result = await sender.Send(new CreateEventCommand(
             eventId,
             faker.Music.Genre(),
             faker.Music.Genre(),
             faker.Address.FullAddress(),
-            DateTime.UtcNow,
+            DateTime.UtcNow.AddDays(1),
             null,
-            [ticketType]));
+            requests));
 
         result.IsSuccess.Should().BeTrue();
     }

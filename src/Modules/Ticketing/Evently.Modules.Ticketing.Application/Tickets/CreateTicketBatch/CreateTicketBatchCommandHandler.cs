@@ -1,4 +1,5 @@
-﻿using Evently.Common.Application.Messaging;
+using Evently.Common.Application.Data;
+using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Application.Abstractions.Data;
 using Evently.Modules.Ticketing.Domain.Events;
@@ -9,6 +10,7 @@ namespace Evently.Modules.Ticketing.Application.Tickets.CreateTicketBatch;
 
 internal sealed class CreateTicketBatchCommandHandler(
     IOrderRepository orderRepository,
+    IEventRepository eventRepository,
     ITicketTypeRepository ticketTypeRepository,
     ITicketRepository ticketRepository,
     IUnitOfWork unitOfWork)
@@ -16,19 +18,31 @@ internal sealed class CreateTicketBatchCommandHandler(
 {
     public async Task<Result> Handle(CreateTicketBatchCommand request, CancellationToken cancellationToken)
     {
-        Order? order = await orderRepository.GetAsync(request.OrderId, cancellationToken);
+        await using IUnitOfWorkTransaction transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+
+        Order? order = await orderRepository.GetWithLockAsync(request.OrderId, cancellationToken);
 
         if (order is null)
         {
             return Result.Failure(OrderErrors.NotFound(request.OrderId));
         }
 
-        Result result = order.IssueTickets();
-
-        if (result.IsFailure)
+        if (order.TicketsIssued)
         {
-            return Result.Failure(result.Error);
+            return Result.Failure(OrderErrors.TicketsAlreadyIssues);
         }
+
+        Guid[] ticketTypeIds = order.OrderItems
+            .Select(item => item.TicketTypeId)
+            .Distinct()
+            .ToArray();
+
+        // Acquire shared locks on involved events in deterministic order to coordinate with cancellation/archival.
+        IReadOnlyCollection<Event> events = await eventRepository.GetForTicketTypesWithShareLockAsync(
+            ticketTypeIds,
+            cancellationToken);
+
+        var eventsById = events.ToDictionary(e => e.Id);
 
         List<Ticket> tickets = [];
         foreach (OrderItem orderItem in order.OrderItems)
@@ -38,6 +52,16 @@ internal sealed class CreateTicketBatchCommandHandler(
             if (ticketType is null)
             {
                 return Result.Failure(TicketTypeErrors.NotFound(orderItem.TicketTypeId));
+            }
+
+            if (!eventsById.TryGetValue(ticketType.EventId, out Event? @event))
+            {
+                return Result.Failure(EventErrors.NotFound(ticketType.EventId));
+            }
+
+            if (@event.Canceled)
+            {
+                continue;
             }
 
             int ticketCount = decimal.ToInt32(decimal.Truncate(orderItem.Quantity));
@@ -50,9 +74,21 @@ internal sealed class CreateTicketBatchCommandHandler(
             }
         }
 
-        ticketRepository.InsertRange(tickets);
+        if (tickets.Count > 0)
+        {
+            Result result = order.IssueTickets();
 
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+            if (result.IsFailure)
+            {
+                return Result.Failure(result.Error);
+            }
+
+            ticketRepository.InsertRange(tickets);
+
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
 
         return Result.Success();
     }

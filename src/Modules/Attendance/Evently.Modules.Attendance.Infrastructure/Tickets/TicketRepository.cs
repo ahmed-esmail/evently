@@ -11,6 +11,21 @@ internal sealed class TicketRepository(AttendanceDbContext context) : ITicketRep
         return await context.Tickets.SingleOrDefaultAsync(t => t.Id == id, cancellationToken);
     }
 
+    public async Task<Ticket?> GetWithLockAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        List<Ticket> tickets = await context.Tickets
+            .FromSql(
+                $"""
+                SELECT id, attendee_id, event_id, code, used_at_utc
+                FROM attendance.tickets
+                WHERE id = {id}
+                FOR UPDATE
+                """)
+            .ToListAsync(cancellationToken);
+
+        return tickets.SingleOrDefault();
+    }
+
     public void Insert(Ticket ticket)
     {
         context.Tickets.Add(ticket);

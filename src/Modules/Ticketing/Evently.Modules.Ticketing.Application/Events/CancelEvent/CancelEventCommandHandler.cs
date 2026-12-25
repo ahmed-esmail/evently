@@ -1,4 +1,5 @@
-﻿using Evently.Common.Application.Messaging;
+using Evently.Common.Application.Data;
+using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Application.Abstractions.Data;
 using Evently.Modules.Ticketing.Domain.Events;
@@ -10,7 +11,9 @@ internal sealed class CancelEventCommandHandler(IEventRepository eventRepository
 {
     public async Task<Result> Handle(CancelEventCommand request, CancellationToken cancellationToken)
     {
-        Event? @event = await eventRepository.GetAsync(request.EventId, cancellationToken);
+        await using IUnitOfWorkTransaction transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+
+        Event? @event = await eventRepository.GetWithLockAsync(request.EventId, cancellationToken);
 
         if (@event is null)
         {
@@ -20,6 +23,8 @@ internal sealed class CancelEventCommandHandler(IEventRepository eventRepository
         @event.Cancel();
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
 
         return Result.Success();
     }

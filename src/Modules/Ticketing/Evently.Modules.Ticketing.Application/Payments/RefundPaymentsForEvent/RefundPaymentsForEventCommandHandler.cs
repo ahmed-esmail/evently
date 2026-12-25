@@ -1,4 +1,4 @@
-﻿using System.Data.Common;
+using Evently.Common.Application.Data;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Application.Abstractions.Data;
@@ -15,31 +15,51 @@ internal sealed class RefundPaymentsForEventCommandHandler(
 {
     public async Task<Result> Handle(RefundPaymentsForEventCommand request, CancellationToken cancellationToken)
     {
-        await using DbTransaction transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+        await using IUnitOfWorkTransaction transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
 
-        Event? @event = await eventRepository.GetAsync(request.EventId, cancellationToken);
+        Event? @event = await eventRepository.GetWithShareLockAsync(request.EventId, cancellationToken);
 
         if (@event is null)
         {
             return Result.Failure(EventErrors.NotFound(request.EventId));
         }
 
-        IEnumerable<Payment> payments = await paymentRepository.GetForEventAsync(@event, cancellationToken);
+        IReadOnlyCollection<EventPayment> eventPayments = await paymentRepository.GetForEventWithLockAsync(
+            @event,
+            cancellationToken);
 
-        foreach (Payment payment in payments)
+        foreach (IGrouping<Guid, EventPayment> orderPayments in eventPayments.GroupBy(ep => ep.Payment.OrderId))
         {
-            decimal remainingAmount = payment.Amount - (payment.AmountRefunded ?? decimal.Zero);
+            decimal eventOrderAmount = orderPayments.First().EventOrderAmount;
+            decimal alreadyRefundedForEvent = orderPayments.Sum(
+                ep => ep.Payment.GetRefundedAmountForEvent(@event.Id));
+            decimal remainingEventAmount = Math.Max(decimal.Zero, eventOrderAmount - alreadyRefundedForEvent);
 
-            if (remainingAmount <= decimal.Zero)
+            if (remainingEventAmount <= decimal.Zero)
             {
                 continue;
             }
 
-            Result refundResult = payment.Refund(remainingAmount);
-
-            if (refundResult.IsFailure)
+            foreach (EventPayment eventPayment in orderPayments)
             {
-                return refundResult;
+                if (remainingEventAmount <= decimal.Zero)
+                {
+                    break;
+                }
+
+                if (eventPayment.Payment.HasEventRefund(@event.Id))
+                {
+                    continue;
+                }
+
+                Result<decimal> refundResult = eventPayment.Payment.RefundForEvent(@event.Id, remainingEventAmount);
+
+                if (refundResult.IsFailure)
+                {
+                    return refundResult;
+                }
+
+                remainingEventAmount -= refundResult.Value;
             }
         }
 

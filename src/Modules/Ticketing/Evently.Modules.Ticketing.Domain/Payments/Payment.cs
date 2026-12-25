@@ -5,6 +5,8 @@ namespace Evently.Modules.Ticketing.Domain.Payments;
 
 public sealed class Payment : Entity
 {
+    private readonly List<PaymentEventRefund> _eventRefunds = [];
+
     private Payment()
     {
     }
@@ -25,6 +27,10 @@ public sealed class Payment : Entity
 
     public DateTime? RefundedAtUtc { get; private set; }
 
+    public IReadOnlyCollection<PaymentEventRefund> EventRefunds => _eventRefunds.ToList();
+
+    public decimal RemainingAmount => Math.Max(decimal.Zero, Amount - (AmountRefunded ?? decimal.Zero));
+
     public static Payment Create(Order order, Guid transactionId, decimal amount, string currency)
     {
         var payment = new Payment
@@ -42,6 +48,11 @@ public sealed class Payment : Entity
         return payment;
     }
 
+    public bool HasEventRefund(Guid eventId) => _eventRefunds.Any(r => r.EventId == eventId);
+
+    public decimal GetRefundedAmountForEvent(Guid eventId) =>
+        _eventRefunds.Where(r => r.EventId == eventId).Sum(r => r.Amount);
+
     public Result Refund(decimal refundAmount)
     {
         if (refundAmount <= decimal.Zero)
@@ -49,17 +60,19 @@ public sealed class Payment : Entity
             return Result.Failure(PaymentErrors.InvalidRefundAmount);
         }
 
-        if (AmountRefunded == Amount)
+        decimal alreadyRefunded = AmountRefunded ?? decimal.Zero;
+
+        if (alreadyRefunded >= Amount)
         {
             return Result.Failure(PaymentErrors.AlreadyRefunded);
         }
 
-        if (AmountRefunded + refundAmount > Amount)
+        if (alreadyRefunded + refundAmount > Amount)
         {
             return Result.Failure(PaymentErrors.NotEnoughFunds);
         }
 
-        AmountRefunded += refundAmount;
+        AmountRefunded = alreadyRefunded + refundAmount;
         RefundedAtUtc = DateTime.UtcNow;
 
         if (Amount == AmountRefunded)
@@ -72,5 +85,33 @@ public sealed class Payment : Entity
         }
 
         return Result.Success();
+    }
+
+    public Result<decimal> RefundForEvent(Guid eventId, decimal eventAmount)
+    {
+        if (eventAmount <= decimal.Zero || HasEventRefund(eventId))
+        {
+            return Result.Success(decimal.Zero);
+        }
+
+        decimal remainingAmount = RemainingAmount;
+
+        if (remainingAmount <= decimal.Zero)
+        {
+            return Result.Success(decimal.Zero);
+        }
+
+        decimal refundAmount = Math.Min(eventAmount, remainingAmount);
+
+        Result refundResult = Refund(refundAmount);
+
+        if (refundResult.IsFailure)
+        {
+            return Result.Failure<decimal>(refundResult.Error);
+        }
+
+        _eventRefunds.Add(PaymentEventRefund.Create(Id, eventId, refundAmount, RefundedAtUtc!.Value));
+
+        return Result.Success(refundAmount);
     }
 }

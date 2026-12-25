@@ -4,5 +4,7 @@ public interface IOrderRepository
 {
     Task<Order?> GetAsync(Guid id, CancellationToken cancellationToken = default);
 
+    Task<Order?> GetWithLockAsync(Guid id, CancellationToken cancellationToken = default);
+
     void Insert(Order order);
 }

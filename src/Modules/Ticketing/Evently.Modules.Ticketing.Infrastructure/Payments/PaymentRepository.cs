@@ -12,17 +12,69 @@ internal sealed class PaymentRepository(TicketingDbContext context) : IPaymentRe
         return await context.Payments.SingleOrDefaultAsync(p => p.Id == id, cancellationToken);
     }
 
-    public async Task<IEnumerable<Payment>> GetForEventAsync(
+    public async Task<Payment?> GetWithLockAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        List<Payment> payments = await context.Payments
+            .FromSql(
+                $"""
+                SELECT id, order_id, transaction_id, amount, currency, amount_refunded, created_at_utc, refunded_at_utc
+                FROM ticketing.payments
+                WHERE id = {id}
+                FOR UPDATE
+                """)
+            .ToListAsync(cancellationToken);
+
+        return payments.SingleOrDefault();
+    }
+
+    public async Task<IReadOnlyCollection<EventPayment>> GetForEventWithLockAsync(
         Event @event,
         CancellationToken cancellationToken = default)
     {
-        return await (
-            from order in context.Orders
-            join payment in context.Payments on order.Id equals payment.OrderId
-            join orderItem in context.OrderItems on order.Id equals orderItem.OrderId
+        List<Payment> payments = await context.Payments
+            .FromSql(
+                $"""
+                SELECT p.id, p.order_id, p.transaction_id, p.amount, p.currency, p.amount_refunded, p.created_at_utc, p.refunded_at_utc
+                FROM ticketing.payments p
+                WHERE p.order_id IN (
+                    SELECT DISTINCT oi.order_id
+                    FROM ticketing.order_items oi
+                    INNER JOIN ticketing.ticket_types tt ON tt.id = oi.ticket_type_id
+                    WHERE tt.event_id = {@event.Id}
+                )
+                ORDER BY p.id
+                FOR UPDATE
+                """)
+            .ToListAsync(cancellationToken);
+
+        if (payments.Count == 0)
+        {
+            return [];
+        }
+
+        Guid[] paymentIds = payments.Select(p => p.Id).ToArray();
+        Guid[] orderIds = payments.Select(p => p.OrderId).Distinct().ToArray();
+
+        // Load event refund markers after acquiring FOR UPDATE locks on payments so committed concurrent refunds are visible.
+        await context.PaymentEventRefunds
+            .Where(r => paymentIds.Contains(r.PaymentId) && r.EventId == @event.Id)
+            .ToListAsync(cancellationToken);
+
+        Dictionary<Guid, decimal> eventOrderTotals = await (
+            from orderItem in context.OrderItems
             join ticketType in context.TicketTypes on orderItem.TicketTypeId equals ticketType.Id
-            where ticketType.EventId == @event.Id
-            select payment).ToListAsync(cancellationToken);
+            where orderIds.Contains(orderItem.OrderId) && ticketType.EventId == @event.Id
+            group orderItem by orderItem.OrderId into orderGroup
+            select new
+            {
+                OrderId = orderGroup.Key,
+                TotalAmount = orderGroup.Sum(oi => oi.Price)
+            })
+            .ToDictionaryAsync(x => x.OrderId, x => x.TotalAmount, cancellationToken);
+
+        return payments
+            .Select(payment => new EventPayment(payment, eventOrderTotals.GetValueOrDefault(payment.OrderId)))
+            .ToList();
     }
 
     public void Insert(Payment payment)

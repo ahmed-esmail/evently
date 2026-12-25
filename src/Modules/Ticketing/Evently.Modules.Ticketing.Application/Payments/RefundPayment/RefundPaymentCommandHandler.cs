@@ -1,4 +1,5 @@
-﻿using Evently.Common.Application.Messaging;
+using Evently.Common.Application.Data;
+using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Application.Abstractions.Data;
 using Evently.Modules.Ticketing.Domain.Payments;
@@ -10,7 +11,9 @@ internal sealed class RefundPaymentCommandHandler(IPaymentRepository paymentRepo
 {
     public async Task<Result> Handle(RefundPaymentCommand request, CancellationToken cancellationToken)
     {
-        Payment? payment = await paymentRepository.GetAsync(request.PaymentId, cancellationToken);
+        await using IUnitOfWorkTransaction transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+
+        Payment? payment = await paymentRepository.GetWithLockAsync(request.PaymentId, cancellationToken);
 
         if (payment is null)
         {
@@ -25,6 +28,8 @@ internal sealed class RefundPaymentCommandHandler(IPaymentRepository paymentRepo
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
 
         return Result.Success();
     }
