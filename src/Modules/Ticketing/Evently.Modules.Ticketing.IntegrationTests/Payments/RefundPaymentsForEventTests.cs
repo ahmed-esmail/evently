@@ -8,6 +8,7 @@ using Evently.Modules.Ticketing.Application.Orders.CreateOrder;
 using Evently.Modules.Ticketing.Application.Payments.RefundPayment;
 using Evently.Modules.Ticketing.Application.Payments.RefundPaymentsForEvent;
 using Evently.Modules.Ticketing.Application.TicketTypes.UpdateTicketTypePrice;
+using Evently.Modules.Ticketing.Domain.Orders;
 using Evently.Modules.Ticketing.Domain.Payments;
 using Evently.Modules.Ticketing.IntegrationTests.Abstractions;
 using FluentAssertions;
@@ -57,6 +58,7 @@ public class RefundPaymentsForEventTests : BaseIntegrationTest
         PaymentRow paymentAfterEventA = await GetSinglePaymentForCustomerAsync(customerId);
         paymentAfterEventA.Amount.Should().Be(295m);
         paymentAfterEventA.AmountRefunded.Should().Be(175m);
+        paymentAfterEventA.Status.Should().Be(OrderStatus.PartiallyRefunded);
 
         // Retrying the same event refund must be idempotent and leave Event B funds untouched.
         Result retryRefund = await Sender.Send(new RefundPaymentsForEventCommand(eventA));
@@ -73,6 +75,7 @@ public class RefundPaymentsForEventTests : BaseIntegrationTest
 
         PaymentRow paymentAfterEventB = await GetSinglePaymentForCustomerAsync(customerId);
         paymentAfterEventB.AmountRefunded.Should().Be(295m);
+        paymentAfterEventB.Status.Should().Be(OrderStatus.Refunded);
         (await CountEventRefundRowsAsync(paymentAfterEventB.Id)).Should().Be(2);
     }
 
@@ -93,7 +96,9 @@ public class RefundPaymentsForEventTests : BaseIntegrationTest
         (await Sender.Send(new CreateOrderCommand(customerId))).IsSuccess.Should().BeTrue();
 
         PaymentRow initialPayment = await GetSinglePaymentForCustomerAsync(customerId);
+        initialPayment.Status.Should().Be(OrderStatus.Paid);
         (await Sender.Send(new RefundPaymentCommand(initialPayment.Id, 250m))).IsSuccess.Should().BeTrue();
+        (await GetSinglePaymentForCustomerAsync(customerId)).Status.Should().Be(OrderStatus.PartiallyRefunded);
 
         (await Sender.Send(new CancelEventCommand(eventA))).IsSuccess.Should().BeTrue();
         Result eventRefund = await Sender.Send(new RefundPaymentsForEventCommand(eventA));
@@ -101,6 +106,7 @@ public class RefundPaymentsForEventTests : BaseIntegrationTest
 
         PaymentRow afterRefund = await GetSinglePaymentForCustomerAsync(customerId);
         afterRefund.AmountRefunded.Should().Be(300m);
+        afterRefund.Status.Should().Be(OrderStatus.Refunded);
 
         Result retry = await Sender.Send(new RefundPaymentsForEventCommand(eventA));
         retry.IsSuccess.Should().BeTrue();
@@ -198,7 +204,7 @@ public class RefundPaymentsForEventTests : BaseIntegrationTest
 
         const string sql =
             """
-            SELECT p.id AS Id, p.amount AS Amount, p.amount_refunded AS AmountRefunded
+            SELECT p.id AS Id, p.amount AS Amount, p.amount_refunded AS AmountRefunded, o.status AS Status
             FROM ticketing.payments p
             INNER JOIN ticketing.orders o ON o.id = p.order_id
             WHERE o.customer_id = @CustomerId
@@ -247,5 +253,5 @@ public class RefundPaymentsForEventTests : BaseIntegrationTest
             });
     }
 
-    private sealed record PaymentRow(Guid Id, decimal Amount, decimal? AmountRefunded);
+    private sealed record PaymentRow(Guid Id, decimal Amount, decimal? AmountRefunded, OrderStatus Status);
 }
