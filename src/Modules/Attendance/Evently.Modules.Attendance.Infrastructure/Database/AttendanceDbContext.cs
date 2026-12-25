@@ -1,4 +1,6 @@
-﻿using Evently.Common.Infrastructure.Inbox;
+using Evently.Common.Application.Data;
+using Evently.Common.Infrastructure.Data;
+using Evently.Common.Infrastructure.Inbox;
 using Evently.Common.Infrastructure.Outbox;
 using Evently.Modules.Attendance.Application.Abstractions.Data;
 using Evently.Modules.Attendance.Domain.Attendees;
@@ -34,5 +36,10 @@ public sealed class AttendanceDbContext(DbContextOptions<AttendanceDbContext> op
         modelBuilder.ApplyConfiguration(new EventConfiguration());
         modelBuilder.ApplyConfiguration(new TicketConfiguration());
         modelBuilder.ApplyConfiguration(new EventStatisticsConfiguration());
+    }
+
+    public async Task<IUnitOfWorkTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default)
+    {
+        return new UnitOfWorkTransaction(await Database.BeginTransactionAsync(cancellationToken));
     }
 }
