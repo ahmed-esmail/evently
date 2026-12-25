@@ -8,6 +8,7 @@ namespace Evently.Modules.Ticketing.Application.Carts.AddItemToCart;
 internal sealed class AddItemToCartCommandHandler(
     ICustomerRepository customerRepository,
     ITicketTypeRepository ticketTypeRepository,
+    IEventRepository eventRepository,
     CartService cartService)
     : ICommandHandler<AddItemToCartCommand>
 {
@@ -25,6 +26,18 @@ internal sealed class AddItemToCartCommandHandler(
         if (ticketType is null)
         {
             return Result.Failure(TicketTypeErrors.NotFound(request.TicketTypeId));
+        }
+
+        Event? @event = await eventRepository.GetAsync(ticketType.EventId, cancellationToken);
+
+        if (@event is null)
+        {
+            return Result.Failure(EventErrors.NotFound(ticketType.EventId));
+        }
+
+        if (@event.Canceled)
+        {
+            return Result.Failure(EventErrors.Canceled(@event.Id));
         }
 
         Cart cart = await cartService.GetAsync(request.CustomerId, cancellationToken);
