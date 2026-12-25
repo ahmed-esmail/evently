@@ -21,12 +21,17 @@ internal sealed class CreateTicketTypeCommandHandler(
             return Result.Failure<Guid>(EventErrors.NotFound(request.EventId));
         }
 
-        var ticketType = TicketType.Create(@event, request.Name, request.Price, request.Currency, request.Quantity);
+        Result<TicketType> ticketType = TicketType.Create(@event, request.Name, request.Price, request.Currency, request.Quantity);
 
-        ticketTypeRepository.Insert(ticketType);
+        if (ticketType.IsFailure)
+        {
+            return Result.Failure<Guid>(ticketType.Error);
+        }
+
+        ticketTypeRepository.Insert(ticketType.Value);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return ticketType.Id;
+        return ticketType.Value.Id;
     }
 }

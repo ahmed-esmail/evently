@@ -1,4 +1,5 @@
-﻿using FluentValidation;
+﻿using Evently.Modules.Events.Domain.TicketTypes;
+using FluentValidation;
 
 namespace Evently.Modules.Events.Application.TicketTypes.CreateTicketType;
 
@@ -10,6 +11,8 @@ internal sealed class CreateTicketTypeCommandValidator : AbstractValidator<Creat
         RuleFor(c => c.Name).NotEmpty();
         RuleFor(c => c.Price).GreaterThan(decimal.Zero);
         RuleFor(c => c.Currency).NotEmpty();
-        RuleFor(c => c.Quantity).GreaterThan(decimal.Zero);
+        RuleFor(c => c.Quantity)
+            .Must(TicketType.IsValidCapacity)
+            .WithMessage(TicketTypeErrors.InvalidCapacity.Description);
     }
 }
