@@ -1,6 +1,7 @@
 using System.Data.Common;
 using System.Text.RegularExpressions;
 using Dapper;
+using Evently.Common.Application.Data;
 using Evently.Common.Infrastructure.Outbox;
 
 namespace Evently.Common.Infrastructure.Messaging;
@@ -9,12 +10,16 @@ internal sealed partial class MessageStore
 {
     private readonly string _selectBatch;
     private readonly string _updateMessage;
+    private readonly string _consumerExists;
+    private readonly string _insertConsumer;
 
     public MessageStore(string schema, MessageDirection direction)
     {
         ValidateSchema(schema);
         string prefix = direction == MessageDirection.Inbox ? "inbox" : "outbox";
         string messages = $"\"{schema}\".{prefix}_messages";
+        string consumers = $"\"{schema}\".{prefix}_message_consumers";
+        string messageId = $"{prefix}_message_id";
 
         _selectBatch = $"""
             SELECT id, content, error
@@ -28,6 +33,17 @@ internal sealed partial class MessageStore
             UPDATE {messages}
             SET processed_on_utc = @ProcessedOnUtc, error = @Error
             WHERE id = @Id
+            """;
+        _consumerExists = $"""
+            SELECT EXISTS (
+                SELECT 1 FROM {consumers}
+                WHERE {messageId} = @Id AND name = @Name
+            )
+            """;
+        _insertConsumer = $"""
+            INSERT INTO {consumers} ({messageId}, name)
+            VALUES (@Id, @Name)
+            ON CONFLICT ({messageId}, name) DO NOTHING
             """;
     }
 
@@ -60,6 +76,29 @@ internal sealed partial class MessageStore
         connection.ExecuteAsync(new CommandDefinition(
             _updateMessage, new { Id = id, outcome.ProcessedOnUtc, outcome.Error }, transaction,
             cancellationToken: cancellationToken));
+
+    public async Task RunHandlerAsync(
+        IDbConnectionFactory connectionFactory,
+        Guid id,
+        string name,
+        Func<Task> handle,
+        CancellationToken cancellationToken)
+    {
+        // Successful handlers must stay recorded even if a later handler fails or the batch rolls back.
+        await using DbConnection connection = await connectionFactory.OpenConnectionAsync();
+        var consumer = new { Id = id, Name = name };
+        if (await connection.ExecuteScalarAsync<bool>(
+            new CommandDefinition(_consumerExists, consumer, cancellationToken: cancellationToken)))
+        {
+            return;
+        }
+
+        await handle();
+
+        // Once the handler has returned, finish its marker even if Quartz is shutting down.
+        await connection.ExecuteAsync(
+            new CommandDefinition(_insertConsumer, consumer, cancellationToken: CancellationToken.None));
+    }
 
     internal sealed record PendingMessage(Guid Id, string Content, string? Error);
 }
