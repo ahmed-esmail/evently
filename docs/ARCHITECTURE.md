@@ -42,8 +42,8 @@ flowchart LR
   1. `ExceptionHandlingPipelineBehavior`
   2. `RequestLoggingPipelineBehavior`
   3. `ValidationPipelineBehavior` (FluentValidation)
-- **Infrastructure**: Persistence (EF Core for writes, Dapper for reads), PostgreSQL schema configuration, Outbox/Inbox Quartz jobs, and module DI registration (`AddUsersModule`, `AddEventsModule`, `AddTicketingModule`, `AddAttendanceModule`).
-- **Presentation**: Thin Minimal API endpoints implementing `IEndpoint`, permission constants, and MassTransit integration event consumers.
+- **Infrastructure** owns persistence, the PostgreSQL schema, MassTransit consumers, and registration of the module's inbox and outbox jobs.
+- **Presentation** contains Minimal API endpoints implementing `IEndpoint`, permission constants, and integration event handlers.
 - **IntegrationEvents**: Immutable public event contracts published across module boundaries.
 
 ### Order lifecycle
