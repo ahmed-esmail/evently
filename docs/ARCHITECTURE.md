@@ -101,6 +101,12 @@ Each module calls `AddModuleMessaging` with its configuration section, schema, A
 1. Each subscribing module registers its own MassTransit consumers. The shared `InboxConsumer<T>` inserts events into that module's `inbox_messages` and ignores duplicate message IDs.
 2. The inbox job invokes matching `IIntegrationEventHandler<T>` implementations in the module's Presentation assembly and records completion in `inbox_message_consumers`.
 
+### Retries and handler completion
+
+Each job locks a batch of pending rows with `FOR UPDATE SKIP LOCKED` and creates a separate dependency injection scope per message. A failure leaves the message pending for the next poll. After three failed attempts, the job marks the message processed and stores the dead-letter error.
+
+On retry, the dispatcher skips completed handlers by event ID and handler class name within the module's schema. Completion records commit separately from the batch, so they survive a batch rollback. A crash between a business operation and its completion record can still cause that operation to run again. Handlers must tolerate repeated delivery.
+
 ### Saga Orchestration (`CancelEventSaga`)
 Long-running cross-module processes use MassTransit state machines. `CancelEventSaga` (in `Evently.Modules.Events.Presentation`) coordinates event cancellation across `Events` and `Ticketing`:
 1. Starts on `EventCanceledIntegrationEvent` and publishes `EventCancellationStartedIntegrationEvent`.
