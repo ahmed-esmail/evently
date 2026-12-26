@@ -48,4 +48,20 @@ public sealed class ModuleMessagingTests
         options.Get(firstInbox).IntervalInSeconds.Should().Be(3);
         options.Get(secondInbox).IntervalInSeconds.Should().Be(7);
     }
+
+    [Theory]
+    [InlineData("first.second")]
+    [InlineData("first\"")]
+    [InlineData("first\n")]
+    [InlineData("")]
+    public void AddModuleMessaging_ShouldRejectInvalidSchemaNames(string schema)
+    {
+        var services = new ServiceCollection();
+        IConfigurationSection section = new ConfigurationBuilder().Build().GetSection("First");
+        Assembly assembly = typeof(ModuleMessagingTests).Assembly;
+
+        Action register = () => services.AddModuleMessaging(section, schema, assembly, assembly);
+
+        register.Should().Throw<ArgumentException>().WithParameterName(nameof(schema));
+    }
 }
