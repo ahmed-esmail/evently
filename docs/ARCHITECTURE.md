@@ -90,16 +90,16 @@ Because schemas are strictly isolated per module, extracting any module into a s
 
 ## 4. Reliable Messaging: Transactional Outbox & Idempotent Inbox
 
-To guarantee at-least-once delivery without dual-write inconsistencies:
+Each module calls `AddModuleMessaging` with its configuration section, schema, Application assembly and Presentation assembly. All ten Quartz jobs use `ProcessMessagesJob` in `Evently.Common.Infrastructure.Messaging`. Each keeps its original Quartz identity and independent `IntervalInSeconds` and `BatchSize` settings under `Inbox` and `Outbox` in `modules.<name>.json`.
 
 ### Outbox Pattern (Publishing)
 1. Domain aggregates raise `IDomainEvent` instances during command execution.
 2. When `DbContext.SaveChangesAsync` runs, `InsertOutboxMessagesInterceptor` serializes all raised domain events into the module's `outbox_messages` table **inside the same database transaction**.
-3. A per-module **Quartz.NET** background job (`ProcessOutboxJob`) polls unprocessed outbox rows in batches (configured via `modules.<name>.json`), dispatches handlers, and records processed handlers in `outbox_message_consumers` for idempotency.
+3. The outbox job dispatches each event to matching `IDomainEventHandler<T>` implementations in the module's Application assembly. It records each successful handler in `outbox_message_consumers`.
 
 ### Inbox Pattern (Consuming)
-1. When a module receives an `IIntegrationEvent` via MassTransit, its consumer persists the incoming event into the module's `inbox_messages` table.
-2. A per-module **Quartz.NET** job (`ProcessInboxJob`) invokes all matching `IIntegrationEventHandler<T>` implementations and records completion in `inbox_message_consumers`, preventing duplicate side effects on retries.
+1. Each subscribing module registers its own MassTransit consumers. The shared `InboxConsumer<T>` inserts events into that module's `inbox_messages` and ignores duplicate message IDs.
+2. The inbox job invokes matching `IIntegrationEventHandler<T>` implementations in the module's Presentation assembly and records completion in `inbox_message_consumers`.
 
 ### Saga Orchestration (`CancelEventSaga`)
 Long-running cross-module processes use MassTransit state machines. `CancelEventSaga` (in `Evently.Modules.Events.Presentation`) coordinates event cancellation across `Events` and `Ticketing`:
