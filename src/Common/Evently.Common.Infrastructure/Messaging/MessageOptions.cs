@@ -1,6 +1,6 @@
-﻿namespace Evently.Modules.Users.Infrastructure.Outbox;
+namespace Evently.Common.Infrastructure.Messaging;
 
-internal sealed class OutboxOptions
+internal sealed class MessageOptions
 {
     public int IntervalInSeconds { get; init; }
 

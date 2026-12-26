@@ -3,6 +3,10 @@
 - **Status:** Accepted
 - **Date:** 2024-10-05
 
+**Implementation update (2026-12-26)**
+
+All five modules now register the shared `ProcessMessagesJob` under their original inbox and outbox job keys. Handler completion records support retries, but a crash after a side effect and before its record is saved can cause repeat execution. See [Reliable Messaging](../ARCHITECTURE.md#4-reliable-messaging-transactional-outbox--idempotent-inbox) for the current processing model.
+
 ## Context
 
 Publishing messages to an event bus immediately after `SaveChangesAsync` suffers from the dual-write problem: if the process crashes or the broker is unavailable after committing the database transaction, events are lost and downstream modules fall permanently out of sync. Conversely, at-least-once delivery means consumers can receive duplicate messages.

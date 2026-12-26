@@ -6,12 +6,13 @@ This document explains the architectural principles, module boundaries, messagin
 
 ## 1. Architectural Style: Modular Monolith
 
-Evently is deployed as a single ASP.NET Core application (`Evently.Api`), but internally partitioned into **four autonomous business modules**:
+Evently runs as a single ASP.NET Core application (`Evently.Api`) with five autonomous business modules.
 
 - **Users** — Identity registration, profile lifecycle, roles, and permissions.
 - **Events** — Event creation, categorization, ticket type definitions, publishing, rescheduling, search, and cancellation.
 - **Ticketing** — Shopping carts, orders, payment processing, refunds, and ticket issuance/archiving.
 - **Attendance** — Attendee check-in validation and event attendance statistics.
+- **Audit** — Records business events and builds audit entries and entity timelines.
 
 ### Design Rules
 
@@ -41,8 +42,8 @@ flowchart LR
   1. `ExceptionHandlingPipelineBehavior`
   2. `RequestLoggingPipelineBehavior`
   3. `ValidationPipelineBehavior` (FluentValidation)
-- **Infrastructure**: Persistence (EF Core for writes, Dapper for reads), PostgreSQL schema configuration, Outbox/Inbox Quartz jobs, and module DI registration (`AddUsersModule`, `AddEventsModule`, `AddTicketingModule`, `AddAttendanceModule`).
-- **Presentation**: Thin Minimal API endpoints implementing `IEndpoint`, permission constants, and MassTransit integration event consumers.
+- **Infrastructure** owns persistence, the PostgreSQL schema, MassTransit consumers, and registration of the module's inbox and outbox jobs.
+- **Presentation** contains Minimal API endpoints implementing `IEndpoint`, permission constants, and integration event handlers.
 - **IntegrationEvents**: Immutable public event contracts published across module boundaries.
 
 ### Order lifecycle
@@ -77,6 +78,7 @@ All modules share a single PostgreSQL database instance in development, but each
 | Events | `events` | `EventsDbContext` |
 | Ticketing | `ticketing` | `TicketingDbContext` |
 | Attendance | `attendance` | `AttendanceDbContext` |
+| Audit | `audit` | `AuditDbContext` |
 
 **Read/Write Separation (CQRS)**:
 - **Commands** mutate aggregate state through EF Core repositories and `IUnitOfWork`.
@@ -88,16 +90,22 @@ Because schemas are strictly isolated per module, extracting any module into a s
 
 ## 4. Reliable Messaging: Transactional Outbox & Idempotent Inbox
 
-To guarantee at-least-once delivery without dual-write inconsistencies:
+Each module calls `AddModuleMessaging` with its configuration section, schema, Application assembly and Presentation assembly. All ten Quartz jobs use `ProcessMessagesJob` in `Evently.Common.Infrastructure.Messaging`. Each keeps its original Quartz identity and independent `IntervalInSeconds` and `BatchSize` settings under `Inbox` and `Outbox` in `modules.<name>.json`.
 
 ### Outbox Pattern (Publishing)
 1. Domain aggregates raise `IDomainEvent` instances during command execution.
 2. When `DbContext.SaveChangesAsync` runs, `InsertOutboxMessagesInterceptor` serializes all raised domain events into the module's `outbox_messages` table **inside the same database transaction**.
-3. A per-module **Quartz.NET** background job (`ProcessOutboxJob`) polls unprocessed outbox rows in batches (configured via `modules.<name>.json`), dispatches handlers, and records processed handlers in `outbox_message_consumers` for idempotency.
+3. The outbox job dispatches each event to matching `IDomainEventHandler<T>` implementations in the module's Application assembly. It records each successful handler in `outbox_message_consumers`.
 
 ### Inbox Pattern (Consuming)
-1. When a module receives an `IIntegrationEvent` via MassTransit, its consumer persists the incoming event into the module's `inbox_messages` table.
-2. A per-module **Quartz.NET** job (`ProcessInboxJob`) invokes all matching `IIntegrationEventHandler<T>` implementations and records completion in `inbox_message_consumers`, preventing duplicate side effects on retries.
+1. Each subscribing module registers its own MassTransit consumers. The shared `InboxConsumer<T>` inserts events into that module's `inbox_messages` and ignores duplicate message IDs.
+2. The inbox job invokes matching `IIntegrationEventHandler<T>` implementations in the module's Presentation assembly and records completion in `inbox_message_consumers`.
+
+### Retries and handler completion
+
+Each job locks a batch of pending rows with `FOR UPDATE SKIP LOCKED` and creates a separate dependency injection scope per message. A failure leaves the message pending for the next poll. After three failed attempts, the job marks the message processed and stores the dead-letter error.
+
+On retry, the dispatcher skips completed handlers by event ID and handler class name within the module's schema. Completion records commit separately from the batch, so they survive a batch rollback. A crash between a business operation and its completion record can still cause that operation to run again. Handlers must tolerate repeated delivery.
 
 ### Saga Orchestration (`CancelEventSaga`)
 Long-running cross-module processes use MassTransit state machines. `CancelEventSaga` (in `Evently.Modules.Events.Presentation`) coordinates event cancellation across `Events` and `Ticketing`:
