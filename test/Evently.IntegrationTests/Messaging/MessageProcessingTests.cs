@@ -1,15 +1,20 @@
 using Evently.Common.Application.EventBus;
 using Evently.Common.Domain;
 using Evently.Common.Infrastructure.Inbox;
+using Evently.Common.Infrastructure.Outbox;
+using Evently.Common.Infrastructure.Serialization;
 using Evently.IntegrationTests.Abstractions;
 using Evently.Modules.Attendance.Application.Attendees.GetAttendee;
 using Evently.Modules.Attendance.Infrastructure.Database;
 using Evently.Modules.Ticketing.Application.Customers.GetCustomer;
 using Evently.Modules.Ticketing.Infrastructure.Database;
+using Evently.Modules.Users.Domain.Users;
+using Evently.Modules.Users.Infrastructure.Database;
 using Evently.Modules.Users.IntegrationEvents;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Newtonsoft.Json;
 
 namespace Evently.IntegrationTests.Messaging;
 
@@ -59,5 +64,33 @@ public sealed class MessageProcessingTests : BaseIntegrationTest
 
         completed.IsSuccess.Should().BeTrue();
         (await Sender.Send(new GetAttendeeQuery(message.UserId))).IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Outbox_ShouldDeadLetterFailedHandlerWithoutRecordingCompletion()
+    {
+        using IServiceScope scope = _factory.Services.CreateScope();
+        UsersDbContext users = scope.ServiceProvider.GetRequiredService<UsersDbContext>();
+        var message = new UserRegisteredDomainEvent(Guid.NewGuid());
+        users.Add(new OutboxMessage
+        {
+            Id = message.Id,
+            Type = nameof(UserRegisteredDomainEvent),
+            Content = JsonConvert.SerializeObject(message, SerializerSettings.Instance),
+            OccurredOnUtc = message.OccurredOnUtc,
+            Error = "[attempt 2/3] previous failure"
+        });
+        await users.SaveChangesAsync();
+
+        Result<OutboxMessage> processed = await Poller.WaitAsync(TimeSpan.FromSeconds(20), async () =>
+        {
+            OutboxMessage row = await users.Set<OutboxMessage>().AsNoTracking().SingleAsync(m => m.Id == message.Id);
+            return row.ProcessedOnUtc is null ? Result.Failure<OutboxMessage>(Error.NullValue) : Result.Success(row);
+        });
+
+        processed.IsSuccess.Should().BeTrue();
+        processed.Value.Error.Should().StartWith("[dead-lettered after 3 attempts]").And.Contain("UserRegisteredDomainEventHandler");
+        bool recorded = await users.Set<OutboxMessageConsumer>().AnyAsync(c => c.OutboxMessageId == message.Id);
+        recorded.Should().BeFalse();
     }
 }
