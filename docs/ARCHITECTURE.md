@@ -6,12 +6,13 @@ This document explains the architectural principles, module boundaries, messagin
 
 ## 1. Architectural Style: Modular Monolith
 
-Evently is deployed as a single ASP.NET Core application (`Evently.Api`), but internally partitioned into **four autonomous business modules**:
+Evently runs as a single ASP.NET Core application (`Evently.Api`) with five autonomous business modules.
 
 - **Users** — Identity registration, profile lifecycle, roles, and permissions.
 - **Events** — Event creation, categorization, ticket type definitions, publishing, rescheduling, search, and cancellation.
 - **Ticketing** — Shopping carts, orders, payment processing, refunds, and ticket issuance/archiving.
 - **Attendance** — Attendee check-in validation and event attendance statistics.
+- **Audit** — Records business events and builds audit entries and entity timelines.
 
 ### Design Rules
 
@@ -77,6 +78,7 @@ All modules share a single PostgreSQL database instance in development, but each
 | Events | `events` | `EventsDbContext` |
 | Ticketing | `ticketing` | `TicketingDbContext` |
 | Attendance | `attendance` | `AttendanceDbContext` |
+| Audit | `audit` | `AuditDbContext` |
 
 **Read/Write Separation (CQRS)**:
 - **Commands** mutate aggregate state through EF Core repositories and `IUnitOfWork`.
