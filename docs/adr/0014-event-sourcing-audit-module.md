@@ -3,6 +3,10 @@
 - **Status:** Accepted
 - **Date:** 2026-12-19
 
+**Implementation update (2026-12-26)**
+
+Audit now uses the [shared messaging infrastructure](0004-transactional-outbox-and-idempotent-inbox.md). The shared dispatcher checks the Audit schema's handler completion records in place of the original handler decorators described below.
+
 ## Context
 
 Evently demonstrates state-based persistence with Clean Architecture, CQRS, Transactional Outbox, and Idempotent Inbox across its four core modules (`Users`, `Events`, `Ticketing`, `Attendance`). However, regulated and enterprise domains frequently require:
