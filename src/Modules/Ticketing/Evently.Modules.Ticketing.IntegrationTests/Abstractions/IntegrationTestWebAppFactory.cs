@@ -11,6 +11,7 @@ public class IntegrationTestWebAppFactory : WebApplicationFactory<Program>, IAsy
         .WithDatabase("evently")
         .WithUsername("postgres")
         .WithPassword("postgres")
+        .WithCommand("-c", "max_connections=300")
         .Build();
 
     private readonly RedisContainer _redisContainer = new RedisBuilder("redis:latest")
