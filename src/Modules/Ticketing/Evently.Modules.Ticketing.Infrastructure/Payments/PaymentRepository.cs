@@ -80,6 +80,64 @@ internal sealed class PaymentRepository(TicketingDbContext context) : IPaymentRe
             .ToList();
     }
 
+    public async Task<IReadOnlyCollection<EventPayment>> GetUnrefundedBatchForEventWithLockAsync(
+        Event @event,
+        int maxOrderBatchSize,
+        Guid? afterOrderId = null,
+        CancellationToken cancellationToken = default)
+    {
+        int batchLimit = Math.Clamp(maxOrderBatchSize, 1, 500);
+
+        List<Payment> payments = await context.Payments
+            .FromSql(
+                $"""
+                SELECT p.id, p.order_id, p.transaction_id, p.amount, p.currency, p.amount_refunded, p.created_at_utc, p.refunded_at_utc
+                FROM ticketing.payments p
+                WHERE p.order_id IN (
+                    SELECT DISTINCT oi.order_id
+                    FROM ticketing.order_items oi
+                    INNER JOIN ticketing.ticket_types tt ON tt.id = oi.ticket_type_id
+                    WHERE tt.event_id = {@event.Id}
+                      AND ({afterOrderId}::uuid IS NULL OR oi.order_id > {afterOrderId}::uuid)
+                    ORDER BY oi.order_id
+                    LIMIT {batchLimit}
+                )
+                ORDER BY p.id
+                FOR UPDATE
+                """)
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        if (payments.Count == 0)
+        {
+            return [];
+        }
+
+        payments = payments.Select(p => context.TrackLocked(p, p.Id)).ToList();
+        Guid[] paymentIds = payments.Select(p => p.Id).ToArray();
+        Guid[] orderIds = payments.Select(p => p.OrderId).Distinct().ToArray();
+
+        await context.PaymentEventRefunds
+            .Where(r => paymentIds.Contains(r.PaymentId) && r.EventId == @event.Id)
+            .ToListAsync(cancellationToken);
+
+        Dictionary<Guid, decimal> eventOrderTotals = await (
+            from orderItem in context.OrderItems
+            join ticketType in context.TicketTypes on orderItem.TicketTypeId equals ticketType.Id
+            where orderIds.Contains(orderItem.OrderId) && ticketType.EventId == @event.Id
+            group orderItem by orderItem.OrderId into orderGroup
+            select new
+            {
+                OrderId = orderGroup.Key,
+                TotalAmount = orderGroup.Sum(oi => oi.Price)
+            })
+            .ToDictionaryAsync(x => x.OrderId, x => x.TotalAmount, cancellationToken);
+
+        return payments
+            .Select(payment => new EventPayment(payment, eventOrderTotals.GetValueOrDefault(payment.OrderId)))
+            .ToList();
+    }
+
     public Task<decimal> GetOtherRefundsAsync(Payment payment, CancellationToken cancellationToken = default)
     {
         return context.Payments

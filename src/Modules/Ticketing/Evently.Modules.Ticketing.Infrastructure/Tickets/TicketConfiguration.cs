@@ -24,5 +24,8 @@ internal sealed class TicketConfiguration : IEntityTypeConfiguration<Ticket>
         builder.HasOne<Event>().WithMany().HasForeignKey(t => t.EventId);
 
         builder.HasOne<TicketType>().WithMany().HasForeignKey(t => t.TicketTypeId);
+
+        builder.HasIndex(t => new { t.EventId, t.Id })
+            .HasFilter("archived = false");
     }
 }

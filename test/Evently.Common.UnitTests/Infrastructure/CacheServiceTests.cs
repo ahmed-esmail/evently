@@ -76,4 +76,29 @@ public sealed class CacheServiceTests
 
         result.Should().BeNull();
     }
+
+    [Fact]
+    public async Task GetOrCreateAsync_ShouldCoalesceConcurrentMisses_AndInvokeFactoryOnce()
+    {
+        var distributedCache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+        var cacheService = new CacheService(distributedCache);
+        int factoryCalls = 0;
+
+        Task<CachedItem>[] tasks = Enumerable.Range(0, 30)
+            .Select(_ => cacheService.GetOrCreateAsync(
+                "stampede:key",
+                async ct =>
+                {
+                    Interlocked.Increment(ref factoryCalls);
+                    await Task.Delay(50, ct);
+                    return new CachedItem(Guid.Empty, "coalesced");
+                },
+                TimeSpan.FromMinutes(1)))
+            .ToArray();
+
+        CachedItem[] results = await Task.WhenAll(tasks);
+
+        factoryCalls.Should().Be(1);
+        results.Should().AllSatisfy(item => item.Name.Should().Be("coalesced"));
+    }
 }

@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Durable Distributed Idempotency (ADR 0015)**: PostgreSQL-backed `IIdempotencyStore` (`PostgresIdempotencyStore` on `public.idempotency_requests`), `IIdempotencyContext`, atomic multi-replica lease claims, SHA-256 payload mismatch detection (`409 Conflict`), bounded concurrent duplicate coalescing (`409 Conflict` + `Retry-After`), automatic release on non-2xx/exceptions, and periodic Quartz cleanup (`CleanupExpiredIdempotencyRecordsJob`).
+- **Atomic Redis Shopping Carts (ADR 0015)**: `ICartStore` and `RedisCartStore` executing atomic Lua scripts over tenant-scoped Redis hashes (`carts:v2:{customerId}`) with available-quantity cap enforcement and thread-safe fallback in `CartService`.
+- **Outbox & Inbox Exponential Backoff + Jitter (ADR 0015)**: `next_retry_at_utc` scheduling with capped exponential backoff and cryptographic jitter in `MessageRetryPolicy`, partial PostgreSQL polling and dead-letter indexes across all five module migrations, and `IIntegrationEvent.SchemaVersion`.
+- **`CancelEventSaga` Timeout & Recovery (ADR 0015)**: MassTransit delayed-scheduler timeout (`CancellationTimeout`), `TimedOut` state, `EventCancellationTimedOutIntegrationEvent`, late-event recovery, and saga duration/outcome metrics (`EventsSagaMetrics`).
+- **Ticket Reservations & 3-Phase Decoupled Payment Orchestration (ADR 0016)**: `TicketReservation` aggregate, `POST /reservations`, `GET /reservations/{id}`, `POST /reservations/{id}/confirm`, `DELETE /reservations/{id}`, fail-fast `FOR UPDATE NOWAIT` inventory locking (`InventoryContestedException`), external `IPaymentService.ChargeAsync` execution outside DB transactions, automatic expiration (`ReleaseExpiredReservationsJob`), compensating refunds + durable `PaymentReconciliation` (`ReconcilePaymentsJob`), and reconciliation admin endpoints (`/operations/payments/reconciliations*`).
+- **Query Performance, Keyset Cursor Pagination & Stampede-Safe Caching (ADR 0017)**: `CursorToken` keyset pagination and deterministic `(starts_at_utc ASC, id ASC)` ordering with composite indexes in `SearchEvents`, batched `ITicketTypeRepository.GetByIdsAsync` eliminating N+1 in `CreateTicketBatchCommandHandler`, bounded-batch `RefundPaymentsForEventCommandHandler` (100 orders/batch) and `ArchiveTicketsForEventCommandHandler` (500 tickets/batch + partial unarchived index), and single-flight `ICacheService.GetOrCreateAsync<T>` with synchronous write invalidation in `Events`.
+- **Business Observability & Operational Tooling (ADR 0017)**: Domain-owned OpenTelemetry meters (`Evently.Ticketing`, `Evently.Events`, `Evently.Attendance`, `Evently.Idempotency`, `Evently.Common`), outbox/inbox oldest-unprocessed age & backlog gauges, `IMessagingOperationsService` with admin endpoints (`/operations/messaging/backlog`, `/operations/messaging/dead-letters*`, seeded `operations:messaging` permission on `Administrator`), 6 Prometheus `evently.business.alerts` rules, and provisioned `deploy/observability/grafana/dashboards/evently-business.json` dashboard.
+- **Advanced Automated Testing & CI**: FsCheck property-based domain tests (`Ticketing`, `Events`, `Users`), IntegrationEvent contract snapshot tests (`Evently.Api.UnitTests`), `test/Evently.Benchmarks` (`BenchmarkDotNet`), `stryker-config.json` (Stryker.NET), `docker-compose.fault-injection.yml` (Shopify Toxiproxy), high-contention/concurrency/DLQ Testcontainers integration tests, automatic critical integration tests in `.github/workflows/ci.yml`, and `.github/workflows/nightly-verification.yml`.
+- **Architecture Decision Records**: ADRs `0015`, `0016`, and `0017`.
+
+### Changed
+- `POST /orders` (`CreateOrderCommandHandler`) now orchestrates `CreateReservation` + `ConfirmReservation` with idempotency-key forwarding so external payment execution no longer holds database locks while preserving backward API compatibility.
+- Extended `test/load/k6/baselines.json` and `PerformanceBaselineEvaluatorTests` with reservation creation and confirmation latency/error budgets.
+- Updated `openapi-v1.routes.snapshot.json` for reservation, payment reconciliation, and messaging operations endpoints.
+
 ## [2.0.0] - 2026-12-20
 
 ### Added

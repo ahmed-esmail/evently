@@ -6,4 +6,6 @@ public sealed record SearchEventsResponse(
     int Page,
     int PageSize,
     int TotalCount,
-    IReadOnlyCollection<EventResponse> Events);
+    IReadOnlyCollection<EventResponse> Events,
+    string? NextCursor = null,
+    bool HasNextPage = false);

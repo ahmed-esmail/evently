@@ -1,4 +1,5 @@
-﻿using Evently.Common.Domain;
+﻿using Evently.Common.Application.Idempotency;
+using Evently.Common.Domain;
 using Evently.Common.Presentation.Endpoints;
 using Evently.Common.Presentation.Filters;
 using Evently.Common.Presentation.Results;
@@ -15,9 +16,13 @@ internal sealed class CreateOrder : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
-        app.MapPost("orders", async (ICustomerContext customerContext, ISender sender) =>
+        app.MapPost("orders", async (
+            ICustomerContext customerContext,
+            IIdempotencyContext idempotencyContext,
+            ISender sender) =>
         {
-            Result result = await sender.Send(new CreateOrderCommand(customerContext.CustomerId));
+            Result result = await sender.Send(
+                new CreateOrderCommand(customerContext.CustomerId, idempotencyContext.IdempotencyKey));
 
             return result.Match(() => Results.Ok(), ApiResults.Problem);
         })

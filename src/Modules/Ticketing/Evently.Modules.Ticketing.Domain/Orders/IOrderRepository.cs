@@ -10,5 +10,10 @@ public interface IOrderRepository
         Guid[] ids,
         CancellationToken cancellationToken = default);
 
+    Task<Order?> GetByIdempotencyKeyAsync(
+        Guid customerId,
+        Guid idempotencyKey,
+        CancellationToken cancellationToken = default);
+
     void Insert(Order order);
 }

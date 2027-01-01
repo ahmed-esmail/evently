@@ -7,4 +7,5 @@ public sealed record SearchEventsQuery(
     DateTime? StartDate,
     DateTime? EndDate,
     int Page,
-    int PageSize) : IQuery<SearchEventsResponse>;
+    int PageSize,
+    string? Cursor = null) : IQuery<SearchEventsResponse>;

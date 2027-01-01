@@ -7,7 +7,7 @@ public sealed class PerformanceBaselineEvaluatorTests
 {
     private static readonly string[] ExpectedProfiles = ["smoke", "load", "stress", "spike"];
     private static readonly string[] ExpectedRoutes =
-        ["/health/ready", "/events/search", "/categories", "/users/register", "/orders"];
+        ["/health/ready", "/events/search", "/categories", "/users/register", "/orders", "/reservations", "/reservations/{id}/confirm"];
     private static readonly string[] ExpectedLatencyMetrics = ["p50Ms", "p95Ms", "p99Ms"];
 
     private static readonly PerformanceBaseline StandardBaseline = new(

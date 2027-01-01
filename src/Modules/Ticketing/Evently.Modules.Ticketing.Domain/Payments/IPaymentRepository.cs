@@ -12,6 +12,12 @@ public interface IPaymentRepository
         Event @event,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyCollection<EventPayment>> GetUnrefundedBatchForEventWithLockAsync(
+        Event @event,
+        int maxOrderBatchSize,
+        Guid? afterOrderId = null,
+        CancellationToken cancellationToken = default);
+
     Task<decimal> GetOtherRefundsAsync(Payment payment, CancellationToken cancellationToken = default);
 
     void Insert(Payment payment);

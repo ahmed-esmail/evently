@@ -1,8 +1,10 @@
+using System.Diagnostics;
 using Evently.Common.Application.Clock;
 using Evently.Common.Application.Data;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Application.Abstractions.Data;
+using Evently.Modules.Ticketing.Application.Diagnostics;
 using Evently.Modules.Ticketing.Domain.Events;
 using Evently.Modules.Ticketing.Domain.Orders;
 using Evently.Modules.Ticketing.Domain.Payments;
@@ -17,81 +19,120 @@ internal sealed class RefundPaymentsForEventCommandHandler(
     IUnitOfWork unitOfWork)
     : ICommandHandler<RefundPaymentsForEventCommand>
 {
+    private const int OrderBatchSize = 100;
+
     public async Task<Result> Handle(RefundPaymentsForEventCommand request, CancellationToken cancellationToken)
     {
-        await using IUnitOfWorkTransaction transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+        long startedTimestamp = Stopwatch.GetTimestamp();
+        Guid? afterOrderId = null;
 
-        Event? @event = await eventRepository.GetWithShareLockAsync(request.EventId, cancellationToken);
-
-        if (@event is null)
+        while (true)
         {
-            return Result.Failure(EventErrors.NotFound(request.EventId));
-        }
+            await using IUnitOfWorkTransaction transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
 
-        IReadOnlyCollection<EventPayment> eventPayments = await paymentRepository.GetForEventWithLockAsync(
-            @event,
-            cancellationToken);
+            Event? @event = await eventRepository.GetWithShareLockAsync(request.EventId, cancellationToken);
 
-        Guid[] orderIds = eventPayments.Select(ep => ep.Payment.OrderId).Distinct().ToArray();
-        IReadOnlyDictionary<Guid, Order> orders = await orderRepository.GetByIdsWithLockAsync(orderIds, cancellationToken);
-        DateTime utcNow = clock.UtcNow;
-
-        foreach (IGrouping<Guid, EventPayment> orderPayments in eventPayments.GroupBy(ep => ep.Payment.OrderId))
-        {
-            if (!orders.TryGetValue(orderPayments.Key, out Order? order))
+            if (@event is null)
             {
-                return Result.Failure(OrderErrors.NotFound(orderPayments.Key));
+                return Result.Failure(EventErrors.NotFound(request.EventId));
             }
 
-            decimal eventOrderAmount = orderPayments.First().EventOrderAmount;
-            decimal alreadyRefundedForEvent = orderPayments.Sum(
-                ep => ep.Payment.GetRefundedAmountForEvent(@event.Id));
-            decimal remainingEventAmount = Math.Max(decimal.Zero, eventOrderAmount - alreadyRefundedForEvent);
+            IReadOnlyCollection<EventPayment> eventPayments =
+                await paymentRepository.GetUnrefundedBatchForEventWithLockAsync(
+                    @event,
+                    OrderBatchSize,
+                    afterOrderId,
+                    cancellationToken);
 
-            if (remainingEventAmount <= decimal.Zero)
+            if (eventPayments.Count == 0)
             {
-                continue;
+                @event.PaymentsRefunded();
+                await unitOfWork.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+
+                TicketingMetrics.RecordRefundDuration(
+                    "event_cancellation",
+                    Stopwatch.GetElapsedTime(startedTimestamp).TotalSeconds);
+
+                return Result.Success();
             }
 
-            foreach (EventPayment eventPayment in orderPayments)
+            Guid[] orderIds = eventPayments
+                .Select(ep => ep.Payment.OrderId)
+                .Distinct()
+                .OrderBy(id => id)
+                .ToArray();
+            IReadOnlyDictionary<Guid, Order> orders = await orderRepository.GetByIdsWithLockAsync(orderIds, cancellationToken);
+            DateTime utcNow = clock.UtcNow;
+
+            foreach (IGrouping<Guid, EventPayment> orderPayments in eventPayments.GroupBy(ep => ep.Payment.OrderId))
             {
-                if (remainingEventAmount <= decimal.Zero)
+                if (!orders.TryGetValue(orderPayments.Key, out Order? order))
                 {
-                    break;
+                    return Result.Failure(OrderErrors.NotFound(orderPayments.Key));
                 }
 
-                if (eventPayment.Payment.HasEventRefund(@event.Id))
+                decimal eventOrderAmount = orderPayments.First().EventOrderAmount;
+                decimal alreadyRefundedForEvent = orderPayments.Sum(
+                    ep => ep.Payment.GetRefundedAmountForEvent(@event.Id));
+                decimal remainingEventAmount = Math.Max(decimal.Zero, eventOrderAmount - alreadyRefundedForEvent);
+
+                if (remainingEventAmount <= decimal.Zero)
                 {
                     continue;
                 }
 
-                Result<decimal> refundResult = eventPayment.Payment.RefundForEvent(@event.Id, remainingEventAmount, utcNow);
-
-                if (refundResult.IsFailure)
+                foreach (EventPayment eventPayment in orderPayments)
                 {
-                    return refundResult;
+                    if (remainingEventAmount <= decimal.Zero)
+                    {
+                        break;
+                    }
+
+                    if (eventPayment.Payment.HasEventRefund(@event.Id))
+                    {
+                        continue;
+                    }
+
+                    Result<decimal> refundResult = eventPayment.Payment.RefundForEvent(@event.Id, remainingEventAmount, utcNow);
+
+                    if (refundResult.IsFailure)
+                    {
+                        return refundResult;
+                    }
+
+                    remainingEventAmount -= refundResult.Value;
                 }
 
-                remainingEventAmount -= refundResult.Value;
+                decimal refunded = orderPayments.Sum(ep => ep.Payment.AmountRefunded ?? 0m);
+                if (refunded > 0 && order.Status != OrderStatus.Refunded)
+                {
+                    Result result = order.RecordRefund(refunded);
+                    if (result.IsFailure)
+                    {
+                        return result;
+                    }
+                }
             }
 
-            decimal refunded = orderPayments.Sum(ep => ep.Payment.AmountRefunded ?? 0m);
-            if (refunded > 0 && order.Status != OrderStatus.Refunded)
+            afterOrderId = orderIds[^1];
+            bool isFinalBatch = orderIds.Length < OrderBatchSize;
+            if (isFinalBatch)
             {
-                Result result = order.RecordRefund(refunded);
-                if (result.IsFailure)
-                {
-                    return result;
-                }
+                @event.PaymentsRefunded();
+            }
+
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
+            if (isFinalBatch)
+            {
+                TicketingMetrics.RecordRefundDuration(
+                    "event_cancellation",
+                    Stopwatch.GetElapsedTime(startedTimestamp).TotalSeconds);
+
+                return Result.Success();
             }
         }
-
-        @event.PaymentsRefunded();
-
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-
-        await transaction.CommitAsync(cancellationToken);
-
-        return Result.Success();
     }
 }

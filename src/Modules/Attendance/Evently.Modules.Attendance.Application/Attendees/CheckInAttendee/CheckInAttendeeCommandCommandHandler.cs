@@ -3,6 +3,7 @@ using Evently.Common.Application.Data;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Modules.Attendance.Application.Abstractions.Data;
+using Evently.Modules.Attendance.Application.Diagnostics;
 using Evently.Modules.Attendance.Domain.Attendees;
 using Evently.Modules.Attendance.Domain.Tickets;
 using Microsoft.Extensions.Logging;
@@ -32,6 +33,7 @@ internal sealed class CheckInAttendeeCommandCommandHandler(
 
         if (ticket is null)
         {
+            AttendanceMetrics.RecordCheckInOutcome("not_found");
             return Result.Failure(TicketErrors.NotFound);
         }
 
@@ -41,8 +43,17 @@ internal sealed class CheckInAttendeeCommandCommandHandler(
 
         await transaction.CommitAsync(cancellationToken);
 
-        if (result.IsFailure)
+        if (result.IsSuccess)
         {
+            AttendanceMetrics.RecordCheckInOutcome("succeeded");
+        }
+        else
+        {
+            string outcome = result.Error == TicketErrors.DuplicateCheckIn
+                ? "duplicate"
+                : "invalid";
+            AttendanceMetrics.RecordCheckInOutcome(outcome);
+
             logger.LogWarning(
                 "Check in failed: {AttendeeId}, {TicketId}, {@Error}",
                 attendee.Id,

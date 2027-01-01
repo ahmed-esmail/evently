@@ -137,3 +137,108 @@ groups:
           description: >-
             Evently API is rejecting more than 5 requests/second with HTTP 429 over the last 5 minutes.
             Check for abusive clients or tune RateLimiting:PermitLimit.
+
+  - name: evently.business.alerts
+    interval: 30s
+    rules:
+      - alert: HighPaymentFailureRate
+        expr: |
+          (
+            sum(rate(evently_payments_attempts_total{service_name=~"Evently|Evently\\.Api", outcome=~"failed|timeout"}[5m]))
+            /
+            clamp_min(sum(rate(evently_payments_attempts_total{service_name=~"Evently|Evently\\.Api"}[5m])), 1e-9)
+          ) > 0.05
+          and
+          sum(rate(evently_payments_attempts_total{service_name=~"Evently|Evently\\.Api"}[5m])) > 0.01
+        for: 5m
+        labels:
+          severity: critical
+          service: Evently
+          slo: payments
+        annotations:
+          summary: "High payment failure/timeout ratio"
+          description: >-
+            More than 5% of payment attempts are failing or timing out over the last 5 minutes
+            ({{ $value | humanizePercentage }}). Inspect payment gateway health and /operations/payments/reconciliations.
+
+      - alert: HighReservationExpirationRate
+        expr: |
+          (
+            sum(rate(evently_reservations_expired_total{service_name=~"Evently|Evently\\.Api"}[15m]))
+            /
+            clamp_min(sum(rate(evently_reservations_created_total{service_name=~"Evently|Evently\\.Api"}[15m])), 1e-9)
+          ) > 0.40
+          and
+          sum(rate(evently_reservations_created_total{service_name=~"Evently|Evently\\.Api"}[15m])) > 0.02
+        for: 10m
+        labels:
+          severity: warning
+          service: Evently
+          slo: checkout
+        annotations:
+          summary: "Elevated ticket reservation expiration rate"
+          description: >-
+            Over 40% of ticket reservations are expiring before checkout confirmation
+            ({{ $value | humanizePercentage }}). Check payment latency or checkout UX friction.
+
+      - alert: HighInventoryContentionRate
+        expr: |
+          sum(rate(evently_inventory_contention_total{service_name=~"Evently|Evently\\.Api", reason="lock_contention"}[5m])) > 5
+        for: 5m
+        labels:
+          severity: warning
+          service: Evently
+          slo: inventory
+        annotations:
+          summary: "High ticket inventory lock contention"
+          description: >-
+            Lock contention on hot ticket types exceeds 5/sec over the last 5 minutes.
+            Consider queuing or sharding high-demand drops.
+
+      - alert: OutboxBacklogAgeHigh
+        expr: |
+          max by (module) (evently_outbox_oldest_unprocessed_age_seconds{service_name=~"Evently|Evently\\.Api"}) > 60
+        for: 3m
+        labels:
+          severity: critical
+          service: Evently
+          slo: messaging
+        annotations:
+          summary: "Outbox backlog age exceeds 60s in module {{ $labels.module }}"
+          description: >-
+            The oldest unprocessed outbox message in module {{ $labels.module }} is {{ $value | humanizeDuration }} old.
+            Check /operations/messaging/backlog and Quartz worker health.
+
+      - alert: CancelEventSagaTimedOut
+        expr: |
+          increase(evently_saga_outcomes_total{service_name=~"Evently|Evently\\.Api", saga="cancel_event", outcome="timed_out"}[15m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+          service: Evently
+          slo: workflows
+        annotations:
+          summary: "CancelEventSaga timed out waiting for refunds or ticket archival"
+          description: >-
+            One or more CancelEventSaga instances timed out over the last 15 minutes.
+            Inspect /operations/messaging/dead-letters and Redis saga state.
+
+      - alert: HighDuplicateCheckInRate
+        expr: |
+          (
+            sum(rate(evently_checkins_attempts_total{service_name=~"Evently|Evently\\.Api", outcome="duplicate"}[10m]))
+            /
+            clamp_min(sum(rate(evently_checkins_attempts_total{service_name=~"Evently|Evently\\.Api"}[10m])), 1e-9)
+          ) > 0.10
+          and
+          sum(rate(evently_checkins_attempts_total{service_name=~"Evently|Evently\\.Api"}[10m])) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+          service: Evently
+          slo: attendance
+        annotations:
+          summary: "Elevated duplicate ticket check-in rate"
+          description: >-
+            Duplicate ticket check-in attempts exceed 10% ({{ $value | humanizePercentage }}).
+            Investigate scanner double-submissions or ticket fraud.

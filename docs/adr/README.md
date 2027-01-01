@@ -18,3 +18,6 @@ This directory records the key architectural decisions made in **Evently**, incl
 | [0012](0012-kafka-masstransit-rider.md) | Apache Kafka Event Streaming Transport via MassTransit Rider | Accepted |
 | [0013](0013-dotnet-aspire-apphost.md) | .NET Aspire AppHost Orchestration and Service Defaults | Accepted |
 | [0014](0014-event-sourcing-audit-module.md) | Event Sourcing and Audit Trail Reference Module | Accepted |
+| [0015](0015-durable-idempotency-and-atomic-carts.md) | Durable Distributed Idempotency, Atomic Carts, and Messaging Backoff | Accepted |
+| [0016](0016-ticket-reservations-and-payment-orchestration.md) | Ticket Reservations, Decoupled Payment Orchestration, and Reconciliation | Accepted |
+| [0017](0017-performance-pagination-and-business-observability.md) | Query Performance, Cursor Pagination, Stampede-Safe Caching, and Business Observability | Accepted |

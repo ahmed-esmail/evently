@@ -1,0 +1,20 @@
+# Fault-injection profile powered by Shopify Toxiproxy
+# Usage: docker compose -f docker-compose.yml -f docker-compose.fault-injection.yml up -d
+# Inject latency, timeouts, or network partitions against PostgreSQL (port 15432) and Redis (port 16379)
+# via the Toxiproxy control API on http://localhost:8474.
+
+services:
+  evently.toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.11.0
+    container_name: Evently.Toxiproxy
+    ports:
+      - "8474:8474"
+      - "15432:15432"
+      - "16379:16379"
+    depends_on:
+      evently.database:
+        condition: service_healthy
+      evently.redis:
+        condition: service_healthy
+    profiles:
+      - fault-injection

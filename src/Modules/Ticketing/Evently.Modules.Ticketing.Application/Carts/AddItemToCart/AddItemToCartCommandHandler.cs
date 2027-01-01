@@ -47,16 +47,6 @@ internal sealed class AddItemToCartCommandHandler(
             return Result.Failure(quantity.Error);
         }
 
-        Cart cart = await cartService.GetAsync(request.CustomerId, cancellationToken);
-        decimal existingQuantity = cart.Items
-            .Where(item => item.TicketTypeId == request.TicketTypeId)
-            .Sum(item => item.Quantity);
-
-        if (ticketType.AvailableQuantity < existingQuantity + quantity.Value.Count)
-        {
-            return Result.Failure(TicketTypeErrors.NotEnoughQuantity(ticketType.AvailableQuantity));
-        }
-
         var cartItem = new CartItem
         {
             TicketTypeId = request.TicketTypeId,
@@ -65,7 +55,16 @@ internal sealed class AddItemToCartCommandHandler(
             Currency = ticketType.Currency
         };
 
-        await cartService.AddItemAsync(request.CustomerId, cartItem, cancellationToken);
+        bool added = await cartService.TryAddItemAsync(
+            request.CustomerId,
+            cartItem,
+            ticketType.AvailableQuantity,
+            cancellationToken);
+
+        if (!added)
+        {
+            return Result.Failure(TicketTypeErrors.NotEnoughQuantity(ticketType.AvailableQuantity));
+        }
 
         return Result.Success();
     }

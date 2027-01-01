@@ -14,5 +14,11 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.HasOne<Customer>().WithMany().HasForeignKey(o => o.CustomerId);
 
         builder.HasMany(o => o.OrderItems).WithOne().HasForeignKey(oi => oi.OrderId);
+
+        builder.HasIndex(o => new { o.CustomerId, o.CreatedAtUtc, o.Id });
+
+        builder.HasIndex(o => new { o.CustomerId, o.IdempotencyKey })
+            .IsUnique()
+            .HasFilter("idempotency_key IS NOT NULL");
     }
 }

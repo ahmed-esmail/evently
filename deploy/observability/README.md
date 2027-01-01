@@ -90,7 +90,8 @@ docker compose -f docker-compose.yml -f docker-compose.observability.yml --profi
 - **Service Name**: `Evently.Api` configures OpenTelemetry in `src/Common/Evently.Common.Infrastructure/InfrastructureConfiguration.cs` using `DiagnosticsConfig.ServiceName` (`"Evently"`), while Serilog sets `"Application": "Evently.Api"`. Both Prometheus alerts and the Grafana dashboard match `service_name=~"Evently|Evently\\.Api"` so metrics, logs, and traces correlate seamlessly whether using the default name or an `OTEL_SERVICE_NAME=Evently.Api` override.
 - **Traces Fan-Out (Tempo + Jaeger)**: `otel-collector-config.yaml` sends incoming OTLP traces to `evently.tempo:4317` (primary) **and** fans them out to `evently.jaeger:4317` with bounded retry/queue settings. Both Grafana Explore/Tempo (`:3000`) and Jaeger UI (`:16686`) stay populated simultaneously, and stopping Jaeger will not block Tempo.
 - **Metrics & Exemplars**:
-  - `Evently.Api` exports ASP.NET Core (`http.server.request.duration`, `http.server.active_requests`), HttpClient, .NET Runtime (`process.runtime.dotnet.*`), and Npgsql (`db.client.connections.*`, `db.client.commands.*`) metrics over OTLP.
+  - `Evently.Api` exports ASP.NET Core (`http.server.request.duration`, `http.server.active_requests`), HttpClient, .NET Runtime (`process.runtime.dotnet.*`), Npgsql (`db.client.connections.*`, `db.client.commands.*`), and custom Evently business & messaging meters (`Evently.Common`, `Evently.Idempotency`, `Evently.Ticketing`, `Evently.Events`, `Evently.Attendance`) over OTLP.
+  - Provisioned Grafana dashboards include `evently-overview.json` (RED, runtime, DB, logs) and `evently-business.json` (reservation funnels, payment success/latency, inventory contention, refund durations, check-in outcomes, saga durations/timeouts, outbox/inbox backlog age, and dead-letter activity).
   - The OTel Collector exposes them on `:8889/metrics` with `resource_to_telemetry_conversion: enabled` and OpenMetrics exemplars enabled.
   - Tempo's `metrics_generator` computes `span-metrics` and `service-graphs` and remote-writes them to Prometheus (`/api/v1/write`) with `send_exemplars: true`.
 - **Logs & Trace Correlation**:
@@ -100,6 +101,8 @@ docker compose -f docker-compose.yml -f docker-compose.observability.yml --profi
 
 ## Alerting Rules (`prometheus/alerts.yml`)
 
+### Platform & SLO Alerts (`evently.slo.alerts`)
+
 | Alert | Threshold | Window | Severity |
 | :--- | :--- | :---: | :---: |
 | `High5xxErrorRate` | HTTP 5xx ratio > 5% (when RPS > 0.01) | `5m` | `critical` |
@@ -107,6 +110,20 @@ docker compose -f docker-compose.yml -f docker-compose.observability.yml --profi
 | `EventlyApiDown` | Collector scrape down or `target_info` absent | `2m` | `critical` |
 | `HighGcPauseTime` | .NET GC pause time > 10% of wall-clock time | `5m` | `warning` |
 | `NpgsqlConnectionPoolSaturation` | Used Npgsql connections > 85% of pool max | `5m` | `warning` |
+| `OutboxDeadLetterDetected` | Any outbox message dead-lettered in 15m | `1m` | `critical` |
+| `InboxDeadLetterDetected` | Any inbox message dead-lettered in 15m | `1m` | `critical` |
+| `HighRateLimitRejectionRate` | HTTP 429 rejections > 5 req/s | `5m` | `warning` |
+
+### Business & Workflow Alerts (`evently.business.alerts`)
+
+| Alert | Threshold | Window | Severity |
+| :--- | :--- | :---: | :---: |
+| `HighPaymentFailureRate` | Payment failed/timeout ratio > 5% | `5m` | `critical` |
+| `HighReservationExpirationRate` | Expired/created reservation ratio > 40% | `10m` | `warning` |
+| `HighInventoryContentionRate` | Inventory `lock_contention` > 5/sec | `5m` | `warning` |
+| `OutboxBacklogAgeHigh` | Oldest unprocessed outbox message > 60s | `3m` | `critical` |
+| `CancelEventSagaTimedOut` | Any `cancel_event` saga timeout in 15m | `1m` | `critical` |
+| `HighDuplicateCheckInRate` | Duplicate check-in ratio > 10% | `5m` | `warning` |
 
 ## Directory Layout
 
@@ -115,6 +132,7 @@ deploy/observability/
 ├── README.md
 ├── grafana/
 │   ├── dashboards/
+│   │   ├── evently-business.json
 │   │   └── evently-overview.json
 │   └── provisioning/
 │       ├── dashboards/

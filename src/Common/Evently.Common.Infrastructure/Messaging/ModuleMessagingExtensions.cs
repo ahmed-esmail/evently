@@ -29,6 +29,8 @@ public static class ModuleMessagingExtensions
         AddQueue(services, module, schema, MessageDirection.Outbox, applicationAssembly);
         AddQueue(services, module, schema, MessageDirection.Inbox, presentationAssembly);
 
+        services.TryAddScoped<IMessagingOperationsService, MessagingOperationsService>();
+
         return services;
     }
 

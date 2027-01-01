@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Reflection;
 using Asp.Versioning;
 using Asp.Versioning.Builder;
+using Evently.Api.Endpoints;
 using Evently.Api.Extensions;
 using Evently.Api.Middleware;
 using Evently.Api.OpenTelemetry;
@@ -176,6 +177,7 @@ RouteGroupBuilder versionedGroup = app
     .WithApiVersionSet(apiVersionSet);
 
 app.MapEndpoints(versionedGroup);
+versionedGroup.MapMessagingOperationsEndpoints();
 
 await app.RunAsync();
 

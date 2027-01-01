@@ -14,16 +14,17 @@ internal sealed class SearchEvents : IEndpoint
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
 
-        app.MapGet("events/search", async(
+        app.MapGet("events/search", async (
             ISender sender,
-            Guid ? categoryId,
+            Guid? categoryId,
             DateTime? startDate,
             DateTime? endDate,
             int page = 0,
-            int pageSize = 15) =>
+            int pageSize = 15,
+            string? cursor = null) =>
         {
             Result<SearchEventsResponse> result = await sender.Send(
-                new SearchEventsQuery(categoryId, startDate, endDate, page, pageSize));
+                new SearchEventsQuery(categoryId, startDate, endDate, page, pageSize, cursor));
 
             return result.Match(Results.Ok, ApiResults.Problem);
         })

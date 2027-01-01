@@ -11,4 +11,9 @@ public static class TicketTypeErrors
         Error.Problem(
             "TicketTypes.NotEnoughQuantity",
             $"The ticket type has {availableQuantity} quantity available");
+
+    public static Error InventoryContested(Guid ticketTypeId) =>
+        Error.Conflict(
+            "TicketTypes.InventoryContested",
+            $"Inventory for ticket type {ticketTypeId} is currently contested by another checkout. Please retry.");
 }

@@ -11,4 +11,6 @@ public abstract class IntegrationEvent : IIntegrationEvent
     public Guid Id { get; init; }
 
     public DateTime OccurredOnUtc { get; init; }
+
+    public virtual int SchemaVersion => 1;
 }

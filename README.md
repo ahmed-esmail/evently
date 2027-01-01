@@ -86,7 +86,7 @@ Each module is self-contained and organized into Clean Architecture layers (`Dom
 | :--- | :--- | :--- | :--- |
 | **Users** | `users` | User registration, identity sync with Keycloak, profile management, and role/permission resolution | Register user, get profile, update profile |
 | **Events** | `events` | Event lifecycle (draft, publish, reschedule, cancel), categories, ticket types, pricing, and search | CRUD events, categories, ticket types, publish/reschedule/cancel, search |
-| **Ticketing** | `ticketing` | Shopping carts, order placement, payments/refunds, ticket issuance, and ticket archiving | Cart operations, create/get orders, get tickets by ID/code/order |
+| **Ticketing** | `ticketing` | Atomic Redis shopping carts, time-bounded ticket reservations, 3-phase decoupled orders/payments, payment reconciliation, bounded-batch refunds, and ticket issuance/archiving | Cart operations, reserve/get/confirm/release reservations, create/get orders, tickets, payment reconciliation ops |
 | **Attendance** | `attendance` | Attendee check-ins and real-time event attendance statistics | Check in attendee, get event statistics |
 | **Audit** | `audit` | Append-only Event Sourcing store, optimistic concurrency (`ExpectedVersion`), cross-module audit trail, and rebuildable read projections | Append audit event, get stream/entity trail/summary, rebuild projections |
 
@@ -116,10 +116,13 @@ sequenceDiagram
 
 - **Clean Architecture & Domain-Driven Design**: Rich domain entities, domain events, strongly typed `Error` & `Result<T>` primitives (no exception-driven control flow), and encapsulated aggregates.
 - **CQRS with MediatR**: Explicit separation of Commands (EF Core write model) and Queries (Dapper read model) with cross-cutting pipeline behaviors for validation (`FluentValidation`), structured request logging (`Serilog`), and exception handling.
-- **Transactional Outbox & Idempotent Inbox**: `InsertOutboxMessagesInterceptor` captures domain events atomically inside the same database transaction as state changes; Quartz.NET background jobs process Outbox and Inbox messages with consumer deduplication.
-- **Automated Architecture Tests**: Solution-wide and per-module `NetArchTest` suites prevent illegal cross-module dependencies and enforce layer/naming conventions.
-- **Permission-Based Authorization, Rate Limiting & Edge Hardening**: JWT Bearer authentication integrated with Keycloak, enriched via `IClaimsTransformation`, enforced per Minimal API endpoint with `PermissionAuthorizationHandler`, protected by configurable ASP.NET Core **Rate Limiting** (`429`), **OWASP Security Headers**, configurable **CORS**, **Correlation ID** propagation (`X-Correlation-Id` / `X-Trace-Id`), **Brotli/Gzip** response compression, and **API Versioning** (`X-Api-Version` / `?api-version=1`).
-- **Idempotent Write Endpoints**: Reusable `IdempotencyFilter` (`X-Idempotency-Key` GUID header) backed by `ICacheService` replays cached 2xx responses with `X-Idempotent-Replayed: true` (wired to `POST /orders`).
+- **Transactional Outbox & Idempotent Inbox**: `InsertOutboxMessagesInterceptor` captures domain events atomically inside the same database transaction as state changes; Quartz.NET background jobs process Outbox and Inbox messages with consumer deduplication, capped exponential backoff + cryptographic jitter (`next_retry_at_utc`), versioned `IIntegrationEvent` contracts (`SchemaVersion`), and admin dead-letter inspection/replay/resolve endpoints (`/operations/messaging/*`).
+- **Ticket Reservations & Decoupled Payment Orchestration**: Time-bounded `TicketReservation` holds acquire fail-fast `FOR UPDATE NOWAIT` inventory locks in a short DB transaction, execute external `IPaymentService` calls completely outside database locks/transactions, automatically expire abandoned holds (`ReleaseExpiredReservationsJob`), and track/retry failed compensating refunds via `PaymentReconciliation` (`ReconcilePaymentsJob` & `/operations/payments/reconciliations`).
+- **Durable Distributed Idempotency & Atomic Redis Carts**: `IdempotencyFilter` (`X-Idempotency-Key` GUID header) uses PostgreSQL-backed `IIdempotencyStore` (`public.idempotency_requests`) with atomic lease claims, SHA-256 payload mismatch detection, concurrent duplicate coalescing, and Quartz expiry cleanup across `POST /orders`, `POST /reservations`, and `POST /reservations/{id}/confirm`. Shopping carts execute atomic Redis Lua scripts (`RedisCartStore`) enforcing available-quantity bounds without lost updates.
+- **Query Performance & Stampede-Safe Caching**: Deterministic keyset cursor pagination (`CursorToken`) and composite PostgreSQL indexes for `GET /events/search`, batched ticket-type reads eliminating N+1 queries, bounded-batch event refunds & ticket archival, and single-flight `ICacheService.GetOrCreateAsync<T>` caching with synchronous write invalidation in `Events`.
+- **Resilient Saga Orchestration**: `CancelEventSaga` schedules a configurable MassTransit timeout (`CancellationTimeout`), alerts via `EventCancellationTimedOutIntegrationEvent`, records duration/outcome metrics, and recovers gracefully on late completion events.
+- **Automated Architecture, Contract & Property Testing**: Solution-wide and per-module `NetArchTest` suites, OpenAPI v1 route snapshots, IntegrationEvent schema contract snapshots, **FsCheck** property-based domain tests, **BenchmarkDotNet** hot-path benchmarks, **Stryker.NET** mutation testing config, and a **Toxiproxy** fault-injection Compose profile.
+- **Permission-Based Authorization, Rate Limiting & Edge Hardening**: JWT Bearer authentication integrated with Keycloak, enriched via `IClaimsTransformation`, enforced per Minimal API endpoint with `PermissionAuthorizationHandler` (including `operations:messaging` admin endpoints), protected by configurable ASP.NET Core **Rate Limiting** (`429`), **OWASP Security Headers**, configurable **CORS**, **Correlation ID** propagation (`X-Correlation-Id` / `X-Trace-Id`), **Brotli/Gzip** response compression, and **API Versioning** (`X-Api-Version` / `?api-version=1`).
 - **Pluggable Message Broker Transport**: Runs MassTransit In-Memory out of the box for fast local onboarding, or switches to **RabbitMQ** (`--profile rabbitmq`), **Azure Service Bus** (`MessageBroker:Transport=AzureServiceBus`), or **Apache Kafka** via MassTransit Rider (`--profile kafka`, `MessageBroker:Transport=Kafka`) via configuration with zero module code changes.
 - **Event Sourcing & Audit Trail Module**: The `Audit` module demonstrates an append-only event store (`audit.stored_events`) with optimistic concurrency, rebuildable read projections (`audit.audit_entries`, `audit.entity_timelines`), and cross-module integration event consumers.
 - **Opt-In Multi-Tenancy Isolation**: Configurable `TenantResolutionMiddleware` (JWT claim, `X-Tenant-Id` header, or subdomain), EF Core interceptors + Dapper connection factory decorator setting `app.current_tenant`, and fail-closed PostgreSQL Row-Level Security scripts (`deploy/database/rls-multi-tenancy.sql`).
@@ -139,7 +142,7 @@ sequenceDiagram
 | **Validation & Mapping** | FluentValidation, Scrutor |
 | **Auth & Security** | Keycloak (OAuth2 / OIDC), ASP.NET Core JWT Bearer, Custom Permission Policies, Opt-In Multi-Tenancy RLS, OWASP Security Headers, CodeQL |
 | **Observability** | .NET Aspire Dashboard, OpenTelemetry Tracing & Metrics, Grafana + Prometheus + Loki + Tempo + OTel Collector (LGTM profile), Jaeger, Serilog, Seq, Kubernetes Health Checks |
-| **Testing & Quality** | xUnit, NetArchTest, Testcontainers (PostgreSQL, Redis, Keycloak), k6, NBomber, FluentAssertions, Bogus, NSubstitute, Coverlet, SonarAnalyzer.CSharp |
+| **Testing & Quality** | xUnit, NetArchTest, Testcontainers (PostgreSQL, Redis, Keycloak), FsCheck, BenchmarkDotNet, Stryker.NET, Toxiproxy, k6, NBomber, FluentAssertions, Bogus, NSubstitute, Coverlet, SonarAnalyzer.CSharp |
 
 ---
 
@@ -154,7 +157,7 @@ Evently/
 │   ├── helm/evently/               # Production Helm chart (Deployment, HPA, PDB, Ingress, Migration Hook Job)
 │   ├── kubernetes/                 # Hardened Kustomize manifests (Deployment, HPA, PDB, NetworkPolicy)
 │   └── observability/              # Grafana, Prometheus, Loki, Tempo & OpenTelemetry Collector configs
-├── docs/                           # Architecture guide & 14 ADRs (docs/adr/)
+├── docs/                           # Architecture guide & 17 ADRs (docs/adr/)
 ├── scripts/                        # Module scaffolding (new-module.*) & EF Core migration bundle builders
 ├── src/
 │   ├── API/
@@ -174,19 +177,22 @@ Evently/
 │       ├── Attendance/             # Domain, Application, Infrastructure, Presentation, IntegrationEvents + Unit/Arch/Integration Tests
 │       └── Audit/                  # Event Sourcing & Audit Trail module + Unit & Architecture Tests
 ├── test/
-│   ├── Evently.Api.UnitTests/      # API middleware, OpenAPI snapshot & error handler unit tests
+│   ├── Evently.Api.UnitTests/      # API middleware, OpenAPI & IntegrationEvent contract snapshot tests
 │   ├── Evently.ArchitectureTests/  # Cross-module & Common kernel boundary tests
-│   ├── Evently.Common.UnitTests/   # Shared kernel (Result, Entity, Cache, Multi-Tenancy, Kafka, Idempotency) tests
-│   ├── Evently.IntegrationTests/   # End-to-end cross-module integration tests
+│   ├── Evently.Benchmarks/         # BenchmarkDotNet hot-path microbenchmarks
+│   ├── Evently.Common.UnitTests/   # Shared kernel (Result, Entity, Cache, Multi-Tenancy, Kafka, Idempotency, Retry, Cursor) tests
+│   ├── Evently.IntegrationTests/   # End-to-end cross-module & dead-letter operations integration tests
 │   ├── Evently.LoadTests/          # NBomber .NET 11 load scenarios & baseline evaluator tests
 │   └── load/                       # k6 smoke/load/stress/spike profiles, shared baselines.json & regression CLI
 ├── Directory.Build.props           # Shared SDK, nullable, analyzer, and warnings-as-errors settings
 ├── Directory.Packages.props        # Central Package Management & transitive security pins
 ├── docker-compose.yml              # Local stack (includes Kafka & LGTM observability profiles)
+├── docker-compose.fault-injection.yml # Shopify Toxiproxy chaos/fault-injection compose profile
 ├── docker-compose.kafka.yml        # Apache Kafka (KRaft) + Kafka UI compose profile
 ├── docker-compose.observability.yml# Grafana + Prometheus + Loki + Tempo + OTel Collector compose profile
 ├── docker-compose.prod.yml         # Production compose override with env-var secret injection
-├── Evently.CI.slnf                 # Cross-platform CLI/CI solution filter (51 projects)
+├── stryker-config.json             # Stryker.NET mutation testing configuration
+├── Evently.CI.slnf                 # Cross-platform CLI/CI solution filter (52 projects)
 └── Evently.sln                     # Visual Studio solution file
 ```
 
@@ -313,9 +319,9 @@ Two ready-to-import Postman collections and an HTTP scratch file are included in
 
 Evently uses a three-tier automated testing strategy:
 
-1. **Unit & OpenAPI Contract Tests** — Fast, isolated domain, shared-kernel, middleware, and in-memory **OpenAPI v1 route snapshot** tests (`*.UnitTests`, `Evently.Common.UnitTests`, `Evently.Api.UnitTests`).
+1. **Unit, Property & Contract Tests** — Fast, isolated domain, shared-kernel, middleware, **FsCheck** property-based invariant tests, **OpenAPI v1 route snapshots**, and **IntegrationEvent contract snapshots** (`*.UnitTests`, `Evently.Common.UnitTests`, `Evently.Api.UnitTests`).
 2. **Architecture Tests** — `NetArchTest` rules verifying strict module isolation and Clean Architecture layer dependencies (`Evently.ArchitectureTests` + per-module `*.ArchitectureTests`).
-3. **Integration Tests** — Real end-to-end tests powered by **Testcontainers** spinning up ephemeral PostgreSQL, Redis, and Keycloak containers (`Evently.IntegrationTests` + per-module `*.IntegrationTests`).
+3. **Integration, Fault-Injection & Benchmark Suites** — Real end-to-end, high-contention, concurrency, and DLQ recovery tests powered by **Testcontainers** (`Evently.IntegrationTests` + per-module `*.IntegrationTests`), **BenchmarkDotNet** (`test/Evently.Benchmarks`), **Stryker.NET** (`stryker-config.json`), and **Toxiproxy** (`docker-compose.fault-injection.yml`).
 
 ```bash
 # Run all Unit Tests and Architecture Tests (no Docker required)
@@ -353,6 +359,11 @@ Planned improvements and open areas where community contributions are welcome:
 - [x] Add an automated **load & stress testing suite** (`test/load/k6/` + `test/Evently.LoadTests/` NBomber) with shared performance regression baselines and GitHub Actions workflow
 - [x] Add a **Grafana + Prometheus + Loki + Tempo + OpenTelemetry Collector** observability Docker Compose profile (`docker-compose.observability.yml`, `deploy/observability/`) alongside Seq and Jaeger
 - [x] Add automated **EF Core migration bundle** generation (`scripts/build-migration-bundles.*`, `Dockerfile.migrations`) and a `pre-install,pre-upgrade` migration hook Job in the Helm chart
+- [x] Add **durable PostgreSQL idempotency**, **atomic Redis Lua shopping carts**, **exponential backoff + jitter** for Outbox/Inbox messaging, **`CancelEventSaga` timeout & recovery**, and **versioned `IIntegrationEvent` contracts** (ADR 0015)
+- [x] Add **time-bounded `TicketReservation` holds**, **3-phase decoupled payment orchestration** (external charges outside DB locks), automatic expiration, and **payment reconciliation** (ADR 0016)
+- [x] Add **keyset cursor pagination** for `SearchEvents`, composite/partial DB indexes, N+1 query elimination, bounded-batch event refunds & ticket archival, and **stampede-safe caching** with synchronous invalidation (ADR 0017)
+- [x] Add **domain business KPI OpenTelemetry meters**, **Grafana business dashboard**, **Prometheus business SLO alerts**, and **dead-letter/backlog & payment reconciliation operational endpoints** (ADR 0017)
+- [x] Add **FsCheck property-based tests**, **IntegrationEvent contract snapshots**, **BenchmarkDotNet** hot-path suite, **Stryker.NET** mutation config, **Toxiproxy** fault-injection profile, and automated CI + nightly verification workflows
 
 ---
 

@@ -3,6 +3,7 @@ using Evently.Common.Application.Caching;
 using Evently.Common.Application.Clock;
 using Evently.Common.Application.Data;
 using Evently.Common.Application.EventBus;
+using Evently.Common.Application.Idempotency;
 using Evently.Common.Infrastructure.Authentication;
 using Evently.Common.Infrastructure.Authorization;
 using Evently.Common.Infrastructure.Caching;
@@ -10,6 +11,7 @@ using Evently.Common.Infrastructure.Clock;
 using Evently.Common.Infrastructure.Data;
 using Evently.Common.Infrastructure.Diagnostics;
 using Evently.Common.Infrastructure.EventBus;
+using Evently.Common.Infrastructure.Idempotency;
 using Evently.Common.Infrastructure.MultiTenancy;
 using Evently.Common.Infrastructure.Outbox;
 using MassTransit;
@@ -57,6 +59,9 @@ public static class InfrastructureConfiguration
         services.TryAddSingleton(npgsqlDataSource);
 
         services.TryAddScoped<IDbConnectionFactory, DbConnectionFactory>();
+        services.TryAddScoped<IIdempotencyContext, IdempotencyContext>();
+        services.TryAddScoped<PostgresIdempotencyStore>();
+        services.TryAddScoped<IIdempotencyStore>(sp => sp.GetRequiredService<PostgresIdempotencyStore>());
 
         SqlMapper.AddTypeHandler(new GenericArrayHandler<string>());
 
@@ -68,6 +73,15 @@ public static class InfrastructureConfiguration
                 options.InstanceId = $"default-id-{scheduler}";
                 options.InstanceName = $"default-name-{scheduler}";
             });
+
+            configurator
+                .AddJob<CleanupExpiredIdempotencyRecordsJob>(job =>
+                    job.WithIdentity(CleanupExpiredIdempotencyRecordsJob.JobName))
+                .AddTrigger(trigger =>
+                    trigger.ForJob(CleanupExpiredIdempotencyRecordsJob.JobName)
+                        .WithSimpleSchedule(schedule => schedule
+                            .WithInterval(TimeSpan.FromMinutes(15))
+                            .RepeatForever()));
         });
 
         services.AddQuartzHostedService(options => options.WaitForJobsToComplete = true);
@@ -93,6 +107,8 @@ public static class InfrastructureConfiguration
 
         services.AddMassTransit(configure =>
         {
+            configure.AddDelayedMessageScheduler();
+
             foreach (Action<IRegistrationConfigurator> configureConsumers in moduleConfigureConsumers)
             {
                 configureConsumers(configure);
@@ -175,6 +191,10 @@ public static class InfrastructureConfiguration
                     .AddRuntimeInstrumentation()
                     .AddMeter(serviceName)
                     .AddMeter(EventlyMetrics.MeterName)
+                    .AddMeter("Evently.Idempotency")
+                    .AddMeter("Evently.Ticketing")
+                    .AddMeter("Evently.Events")
+                    .AddMeter("Evently.Attendance")
                     .AddMeter("MassTransit")
                     .AddMeter("Microsoft.AspNetCore.RateLimiting")
                     .AddMeter("Npgsql");
@@ -193,6 +213,8 @@ public static class InfrastructureConfiguration
         IBusFactoryConfigurator configurator,
         IBusRegistrationContext context)
     {
+        configurator.UseDelayedMessageScheduler();
+
         configurator.UseMessageRetry(retry => retry.Exponential(
             retryLimit: 3,
             minInterval: TimeSpan.FromMilliseconds(200),

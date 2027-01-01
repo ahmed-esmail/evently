@@ -17,6 +17,8 @@ public sealed class Order : Entity
 
     public Guid CustomerId { get; private set; }
 
+    public Guid? IdempotencyKey { get; private set; }
+
     public OrderStatus Status { get; private set; }
 
     public decimal TotalPrice { get; private set; }
@@ -29,12 +31,13 @@ public sealed class Order : Entity
 
     public IReadOnlyCollection<OrderItem> OrderItems => _orderItems.ToList();
 
-    public static Order Create(Customer customer, DateTime utcNow)
+    public static Order Create(Customer customer, DateTime utcNow, Guid? idempotencyKey = null)
     {
         var order = new Order
         {
             Id = Guid.NewGuid(),
             CustomerId = customer.Id,
+            IdempotencyKey = idempotencyKey is { } key && key != Guid.Empty ? key : null,
             Status = OrderStatus.Pending,
             CreatedAtUtc = utcNow
         };

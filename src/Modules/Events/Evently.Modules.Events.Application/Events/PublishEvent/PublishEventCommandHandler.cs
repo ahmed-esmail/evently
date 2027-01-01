@@ -1,5 +1,7 @@
-﻿using Evently.Common.Application.Messaging;
+﻿using Evently.Common.Application.Caching;
+using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
+using Evently.Modules.Events.Application.Abstractions.Caching;
 using Evently.Modules.Events.Application.Abstractions.Data;
 using Evently.Modules.Events.Domain.Events;
 using Evently.Modules.Events.Domain.TicketTypes;
@@ -9,7 +11,8 @@ namespace Evently.Modules.Events.Application.Events.PublishEvent;
 internal sealed class PublishEventCommandHandler(
     IEventRepository eventRepository,
     ITicketTypeRepository ticketTypeRepository,
-    IUnitOfWork unitOfWork)
+    IUnitOfWork unitOfWork,
+    ICacheService cacheService)
     : ICommandHandler<PublishEventCommand>
 {
     public async Task<Result> Handle(PublishEventCommand request, CancellationToken cancellationToken)
@@ -34,6 +37,8 @@ internal sealed class PublishEventCommandHandler(
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        await cacheService.RemoveAsync(EventsCacheKeys.Event(@event.Id), cancellationToken);
 
         return Result.Success();
     }

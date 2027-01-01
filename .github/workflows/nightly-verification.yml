@@ -1,0 +1,69 @@
+name: Nightly Verification & Mutation Testing
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+    inputs:
+      run_mutation_tests:
+        description: "Run Stryker.NET mutation testing"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  full-integration-matrix:
+    name: Full Integration Suite (All Modules)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 11 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "11.0.x"
+
+      - name: Restore & Build
+        run: |
+          dotnet restore Evently.CI.slnf
+          dotnet build Evently.CI.slnf --configuration Release --no-restore
+
+      - name: Run All Integration Test Suites
+        run: |
+          dotnet test src/Modules/Users/Evently.Modules.Users.IntegrationTests/Evently.Modules.Users.IntegrationTests.csproj --configuration Release --no-build --verbosity normal
+          dotnet test src/Modules/Events/Evently.Modules.Events.IntegrationTests/Evently.Modules.Events.IntegrationTests.csproj --configuration Release --no-build --verbosity normal
+          dotnet test src/Modules/Ticketing/Evently.Modules.Ticketing.IntegrationTests/Evently.Modules.Ticketing.IntegrationTests.csproj --configuration Release --no-build --verbosity normal
+          dotnet test src/Modules/Attendance/Evently.Modules.Attendance.IntegrationTests/Evently.Modules.Attendance.IntegrationTests.csproj --configuration Release --no-build --verbosity normal
+          dotnet test test/Evently.IntegrationTests/Evently.IntegrationTests.csproj --configuration Release --no-build --verbosity normal
+
+  mutation-testing:
+    name: Stryker.NET Mutation Testing
+    runs-on: ubuntu-latest
+    if: github.event_name == 'schedule' || inputs.run_mutation_tests
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 11 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "11.0.x"
+
+      - name: Install Stryker.NET
+        run: dotnet tool install --global dotnet-stryker
+
+      - name: Run Stryker.NET on Ticketing Domain
+        run: dotnet stryker --config-file stryker-config.json
+
+      - name: Upload Mutation Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stryker-mutation-report
+          path: StrykerOutput/**
+          retention-days: 14

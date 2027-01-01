@@ -10,5 +10,9 @@ internal sealed class EventConfiguration : IEntityTypeConfiguration<Event>
     public void Configure(EntityTypeBuilder<Event> builder)
     {
         builder.HasOne<Category>().WithMany();
+
+        builder.HasIndex(e => new { e.Status, e.StartsAtUtc, e.Id });
+
+        builder.HasIndex(e => new { e.Status, e.CategoryId, e.StartsAtUtc, e.Id });
     }
 }

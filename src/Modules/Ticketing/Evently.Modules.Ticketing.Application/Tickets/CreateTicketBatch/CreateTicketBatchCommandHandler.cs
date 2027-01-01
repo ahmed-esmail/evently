@@ -53,12 +53,15 @@ internal sealed class CreateTicketBatchCommandHandler(
 
         var eventsById = events.ToDictionary(e => e.Id);
 
+        // Batch-fetch all required ticket types in a single query instead of querying per order item.
+        IReadOnlyDictionary<Guid, TicketType> ticketTypesById = await ticketTypeRepository.GetByIdsAsync(
+            ticketTypeIds,
+            cancellationToken);
+
         Dictionary<Guid, TicketType> activeTicketTypes = [];
         foreach (OrderItem orderItem in order.OrderItems)
         {
-            TicketType? ticketType = await ticketTypeRepository.GetAsync(orderItem.TicketTypeId, cancellationToken);
-
-            if (ticketType is null)
+            if (!ticketTypesById.TryGetValue(orderItem.TicketTypeId, out TicketType? ticketType))
             {
                 return Result.Failure(TicketTypeErrors.NotFound(orderItem.TicketTypeId));
             }

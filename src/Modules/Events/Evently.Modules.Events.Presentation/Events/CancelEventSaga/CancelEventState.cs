@@ -11,4 +11,12 @@ public sealed class CancelEventState : SagaStateMachineInstance, ISagaVersion
     public string CurrentState { get; set; }
 
     public int CancellationCompletedStatus { get; set; }
+
+    public DateTime? StartedAtUtc { get; set; }
+
+    public DateTime? CompletedAtUtc { get; set; }
+
+    public DateTime? TimedOutAtUtc { get; set; }
+
+    public Guid? TimeoutTokenId { get; set; }
 }

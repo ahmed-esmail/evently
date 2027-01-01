@@ -106,7 +106,7 @@ public class CheckInAttendeeTests : BaseIntegrationTest
             """
             SELECT type
             FROM attendance.outbox_messages
-            WHERE content LIKE @EventPattern OR content LIKE @TicketPattern
+            WHERE content::text LIKE @EventPattern OR content::text LIKE @TicketPattern
             """,
             new
             {
@@ -144,7 +144,7 @@ public class CheckInAttendeeTests : BaseIntegrationTest
             """
             SELECT COUNT(*)
             FROM attendance.outbox_messages
-            WHERE type = @Type AND content LIKE @TicketPattern
+            WHERE type = @Type AND content::text LIKE @TicketPattern
             """,
             new
             {

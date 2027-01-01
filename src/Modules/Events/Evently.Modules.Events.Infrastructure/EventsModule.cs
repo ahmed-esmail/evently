@@ -31,6 +31,8 @@ public static class EventsModule
             Application.AssemblyReference.Assembly,
             Presentation.AssemblyReference.Assembly);
 
+        services.Configure<CancelEventSagaOptions>(configuration.GetSection(CancelEventSagaOptions.SectionName));
+
         services.AddInfrastructure(configuration);
 
         services.AddEndpoints(Presentation.AssemblyReference.Assembly);

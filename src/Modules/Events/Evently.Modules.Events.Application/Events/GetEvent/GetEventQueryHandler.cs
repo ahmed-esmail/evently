@@ -1,16 +1,38 @@
 ﻿using System.Data.Common;
 using Dapper;
+using Evently.Common.Application.Caching;
 using Evently.Common.Application.Data;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
+using Evently.Modules.Events.Application.Abstractions.Caching;
 using Evently.Modules.Events.Domain.Events;
 
 namespace Evently.Modules.Events.Application.Events.GetEvent;
 
-internal sealed class GetEventQueryHandler(IDbConnectionFactory dbConnectionFactory)
+internal sealed class GetEventQueryHandler(
+    IDbConnectionFactory dbConnectionFactory,
+    ICacheService cacheService)
     : IQueryHandler<GetEventQuery, EventResponse>
 {
+    private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(2);
+
     public async Task<Result<EventResponse>> Handle(GetEventQuery request, CancellationToken cancellationToken)
+    {
+        EventResponse? cached = await cacheService.GetOrCreateAsync<EventResponse?>(
+            EventsCacheKeys.Event(request.EventId),
+            ct => LoadEventAsync(request, ct),
+            CacheDuration,
+            cancellationToken);
+
+        if (cached is null)
+        {
+            return Result.Failure<EventResponse>(EventErrors.NotFound(request.EventId));
+        }
+
+        return cached;
+    }
+
+    private async Task<EventResponse?> LoadEventAsync(GetEventQuery request, CancellationToken cancellationToken)
     {
         await using DbConnection connection = await dbConnectionFactory.OpenConnectionAsync();
 
@@ -36,7 +58,7 @@ internal sealed class GetEventQueryHandler(IDbConnectionFactory dbConnectionFact
 
         Dictionary<Guid, EventResponse> eventsDictionary = [];
         await connection.QueryAsync<EventResponse, TicketTypeResponse?, EventResponse>(
-            sql,
+            new CommandDefinition(sql, request, cancellationToken: cancellationToken),
             (@event, ticketType) =>
             {
                 if (eventsDictionary.TryGetValue(@event.Id, out EventResponse? existingEvent))
@@ -55,14 +77,8 @@ internal sealed class GetEventQueryHandler(IDbConnectionFactory dbConnectionFact
 
                 return @event;
             },
-            request,
             splitOn: nameof(TicketTypeResponse.TicketTypeId));
 
-        if (!eventsDictionary.TryGetValue(request.EventId, out EventResponse eventResponse))
-        {
-            return Result.Failure<EventResponse>(EventErrors.NotFound(request.EventId));
-        }
-
-        return eventResponse;
+        return eventsDictionary.GetValueOrDefault(request.EventId);
     }
 }

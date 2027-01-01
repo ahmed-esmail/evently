@@ -7,6 +7,14 @@
     "Inbox": {
       "IntervalInSeconds": 5,
       "BatchSize": 50
+    },
+    "Reservations": {
+      "ExpirationMinutes": 10,
+      "CleanupIntervalInSeconds": 30,
+      "CleanupBatchSize": 100,
+      "ReconciliationIntervalInSeconds": 30,
+      "PaymentPendingGraceSeconds": 60,
+      "PaymentTimeoutSeconds": 30
     }
   }
 }

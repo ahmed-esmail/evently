@@ -34,7 +34,8 @@ internal sealed class PermissionConfiguration : IEntityTypeConfiguration<Permiss
             Permission.GetEventStatistics,
             Permission.ReadAudit,
             Permission.WriteAudit,
-            Permission.RebuildAuditProjections);
+            Permission.RebuildAuditProjections,
+            Permission.ManageOperations);
 
         builder
             .HasMany<Role>()
@@ -76,7 +77,8 @@ internal sealed class PermissionConfiguration : IEntityTypeConfiguration<Permiss
                     CreateRolePermission(Role.Administrator, Permission.GetEventStatistics),
                     CreateRolePermission(Role.Administrator, Permission.ReadAudit),
                     CreateRolePermission(Role.Administrator, Permission.WriteAudit),
-                    CreateRolePermission(Role.Administrator, Permission.RebuildAuditProjections));
+                    CreateRolePermission(Role.Administrator, Permission.RebuildAuditProjections),
+                    CreateRolePermission(Role.Administrator, Permission.ManageOperations));
             });
     }
 

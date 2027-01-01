@@ -85,4 +85,10 @@ public sealed class TicketType : Entity
 
         return Result.Success();
     }
+
+    public Result Release(TicketQuantity quantity)
+    {
+        AvailableQuantity = Math.Min(Quantity, AvailableQuantity + quantity.Count);
+        return Result.Success();
+    }
 }

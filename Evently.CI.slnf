@@ -52,6 +52,7 @@
       "test\\Evently.ArchitectureTests\\Evently.ArchitectureTests.csproj",
       "test\\Evently.Common.UnitTests\\Evently.Common.UnitTests.csproj",
       "test\\Evently.IntegrationTests\\Evently.IntegrationTests.csproj",
+      "test\\Evently.Benchmarks\\Evently.Benchmarks.csproj",
       "test\\Evently.LoadTests\\Evently.LoadTests.csproj"
     ]
   }

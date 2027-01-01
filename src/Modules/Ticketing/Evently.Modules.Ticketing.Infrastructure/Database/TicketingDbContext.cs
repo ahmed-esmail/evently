@@ -7,11 +7,13 @@ using Evently.Modules.Ticketing.Domain.Customers;
 using Evently.Modules.Ticketing.Domain.Events;
 using Evently.Modules.Ticketing.Domain.Orders;
 using Evently.Modules.Ticketing.Domain.Payments;
+using Evently.Modules.Ticketing.Domain.Reservations;
 using Evently.Modules.Ticketing.Domain.Tickets;
 using Evently.Modules.Ticketing.Infrastructure.Customers;
 using Evently.Modules.Ticketing.Infrastructure.Events;
 using Evently.Modules.Ticketing.Infrastructure.Orders;
 using Evently.Modules.Ticketing.Infrastructure.Payments;
+using Evently.Modules.Ticketing.Infrastructure.Reservations;
 using Evently.Modules.Ticketing.Infrastructure.Tickets;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -36,6 +38,12 @@ public sealed class TicketingDbContext(DbContextOptions<TicketingDbContext> opti
     internal DbSet<Payment> Payments { get; set; }
 
     internal DbSet<PaymentEventRefund> PaymentEventRefunds { get; set; }
+
+    internal DbSet<TicketReservation> TicketReservations { get; set; }
+
+    internal DbSet<TicketReservationItem> TicketReservationItems { get; set; }
+
+    internal DbSet<PaymentReconciliation> PaymentReconciliations { get; set; }
 
     // EF identity resolution can otherwise return pre-lock values from an earlier command in this scope.
     internal TEntity TrackLocked<TEntity>(TEntity snapshot, Guid id)
@@ -68,6 +76,9 @@ public sealed class TicketingDbContext(DbContextOptions<TicketingDbContext> opti
         modelBuilder.ApplyConfiguration(new TicketConfiguration());
         modelBuilder.ApplyConfiguration(new PaymentConfiguration());
         modelBuilder.ApplyConfiguration(new PaymentEventRefundConfiguration());
+        modelBuilder.ApplyConfiguration(new TicketReservationConfiguration());
+        modelBuilder.ApplyConfiguration(new TicketReservationItemConfiguration());
+        modelBuilder.ApplyConfiguration(new PaymentReconciliationConfiguration());
     }
 
     public async Task<IUnitOfWorkTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default)

@@ -12,5 +12,7 @@ public sealed class OutboxMessage
 
     public DateTime? ProcessedOnUtc { get; init; }
 
+    public DateTime? NextRetryAtUtc { get; init; }
+
     public string? Error { get; init; }
 }

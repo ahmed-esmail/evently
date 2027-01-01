@@ -13,30 +13,44 @@ internal sealed class ArchiveTicketsForEventCommandHandler(
     IUnitOfWork unitOfWork)
     : ICommandHandler<ArchiveTicketsForEventCommand>
 {
+    private const int BatchSize = 500;
+
     public async Task<Result> Handle(ArchiveTicketsForEventCommand request, CancellationToken cancellationToken)
     {
-        await using IUnitOfWorkTransaction transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
-
-        Event? @event = await eventRepository.GetWithLockAsync(request.EventId, cancellationToken);
-
-        if (@event is null)
+        while (true)
         {
-            return Result.Failure(EventErrors.NotFound(request.EventId));
+            await using IUnitOfWorkTransaction transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+
+            Event? @event = await eventRepository.GetWithLockAsync(request.EventId, cancellationToken);
+
+            if (@event is null)
+            {
+                return Result.Failure(EventErrors.NotFound(request.EventId));
+            }
+
+            IReadOnlyCollection<Ticket> batch = await ticketRepository.GetUnarchivedBatchForEventAsync(
+                @event,
+                BatchSize,
+                cancellationToken);
+
+            foreach (Ticket ticket in batch)
+            {
+                ticket.Archive();
+            }
+
+            bool isFinalBatch = batch.Count < BatchSize;
+            if (isFinalBatch)
+            {
+                @event.TicketsArchived();
+            }
+
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
+            if (isFinalBatch)
+            {
+                return Result.Success();
+            }
         }
-
-        IEnumerable<Ticket> tickets = await ticketRepository.GetForEventAsync(@event, cancellationToken);
-
-        foreach (Ticket ticket in tickets)
-        {
-            ticket.Archive();
-        }
-
-        @event.TicketsArchived();
-
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-
-        await transaction.CommitAsync(cancellationToken);
-
-        return Result.Success();
     }
 }

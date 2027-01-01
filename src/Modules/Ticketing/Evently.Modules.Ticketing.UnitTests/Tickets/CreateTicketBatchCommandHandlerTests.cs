@@ -53,8 +53,12 @@ public class CreateTicketBatchCommandHandlerTests : BaseTest
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<CancellationToken>())
             .Returns([canceledEvent, activeEvent]);
-        _ticketTypeRepository.GetAsync(canceledTicketType.Id, Arg.Any<CancellationToken>()).Returns(canceledTicketType);
-        _ticketTypeRepository.GetAsync(activeTicketType.Id, Arg.Any<CancellationToken>()).Returns(activeTicketType);
+        _ticketTypeRepository.GetByIdsAsync(Arg.Any<Guid[]>(), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<Guid, TicketType>
+            {
+                [canceledTicketType.Id] = canceledTicketType,
+                [activeTicketType.Id] = activeTicketType
+            });
         _ticketRepository.When(r => r.InsertRange(Arg.Any<IEnumerable<Ticket>>()))
             .Do(callInfo => insertedTickets.AddRange(callInfo.Arg<IEnumerable<Ticket>>()));
 
@@ -96,7 +100,11 @@ public class CreateTicketBatchCommandHandlerTests : BaseTest
                 Arg.Any<IReadOnlyCollection<Guid>>(),
                 Arg.Any<CancellationToken>())
             .Returns([canceledEvent]);
-        _ticketTypeRepository.GetAsync(canceledTicketType.Id, Arg.Any<CancellationToken>()).Returns(canceledTicketType);
+        _ticketTypeRepository.GetByIdsAsync(Arg.Any<Guid[]>(), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<Guid, TicketType>
+            {
+                [canceledTicketType.Id] = canceledTicketType
+            });
 
         var handler = new CreateTicketBatchCommandHandler(
             _orderRepository,

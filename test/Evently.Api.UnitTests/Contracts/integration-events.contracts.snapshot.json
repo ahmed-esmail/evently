@@ -1,0 +1,128 @@
+{
+  "Evently.Modules.Audit.IntegrationEvents.AuditEventRecordedIntegrationEvent": {
+    "ActorId": "String",
+    "AuditEventId": "Guid",
+    "EntityId": "String",
+    "EntityType": "String",
+    "EventOccurredOnUtc": "DateTime",
+    "EventType": "String",
+    "Id": "Guid",
+    "OccurredOnUtc": "DateTime",
+    "SchemaVersion": "Int32",
+    "SourceModule": "String",
+    "StreamId": "String",
+    "Version": "Int64"
+  },
+  "Evently.Modules.Events.IntegrationEvents.EventCanceledIntegrationEvent": {
+    "EventId": "Guid",
+    "Id": "Guid",
+    "OccurredOnUtc": "DateTime",
+    "SchemaVersion": "Int32"
+  },
+  "Evently.Modules.Events.IntegrationEvents.EventCancellationCompletedIntegrationEvent": {
+    "EventId": "Guid",
+    "Id": "Guid",
+    "OccurredOnUtc": "DateTime",
+    "SchemaVersion": "Int32"
+  },
+  "Evently.Modules.Events.IntegrationEvents.EventCancellationStartedIntegrationEvent": {
+    "EventId": "Guid",
+    "Id": "Guid",
+    "OccurredOnUtc": "DateTime",
+    "SchemaVersion": "Int32"
+  },
+  "Evently.Modules.Events.IntegrationEvents.EventCancellationTimedOutIntegrationEvent": {
+    "EventId": "Guid",
+    "Id": "Guid",
+    "OccurredOnUtc": "DateTime",
+    "SchemaVersion": "Int32"
+  },
+  "Evently.Modules.Events.IntegrationEvents.EventPublishedIntegrationEvent": {
+    "Description": "String",
+    "EndsAtUtc": "DateTime?",
+    "EventId": "Guid",
+    "Id": "Guid",
+    "Location": "String",
+    "OccurredOnUtc": "DateTime",
+    "SchemaVersion": "Int32",
+    "StartsAtUtc": "DateTime",
+    "TicketTypes": "List<TicketTypeModel>",
+    "Title": "String"
+  },
+  "Evently.Modules.Events.IntegrationEvents.EventRescheduledIntegrationEvent": {
+    "EndsAtUtc": "DateTime?",
+    "EventId": "Guid",
+    "Id": "Guid",
+    "OccurredOnUtc": "DateTime",
+    "SchemaVersion": "Int32",
+    "StartsAtUtc": "DateTime"
+  },
+  "Evently.Modules.Events.IntegrationEvents.TicketTypePriceChangedIntegrationEvent": {
+    "Id": "Guid",
+    "OccurredOnUtc": "DateTime",
+    "Price": "Decimal",
+    "SchemaVersion": "Int32",
+    "TicketTypeId": "Guid"
+  },
+  "Evently.Modules.Ticketing.IntegrationEvents.EventPaymentsRefundedIntegrationEvent": {
+    "EventId": "Guid",
+    "Id": "Guid",
+    "OccurredOnUtc": "DateTime",
+    "SchemaVersion": "Int32"
+  },
+  "Evently.Modules.Ticketing.IntegrationEvents.EventTicketsArchivedIntegrationEvent": {
+    "EventId": "Guid",
+    "Id": "Guid",
+    "OccurredOnUtc": "DateTime",
+    "SchemaVersion": "Int32"
+  },
+  "Evently.Modules.Ticketing.IntegrationEvents.OrderCreatedIntegrationEvent": {
+    "CreatedAtUtc": "DateTime",
+    "CustomerId": "Guid",
+    "Id": "Guid",
+    "OccurredOnUtc": "DateTime",
+    "OrderId": "Guid",
+    "OrderItems": "List<OrderItemModel>",
+    "SchemaVersion": "Int32",
+    "TotalPrice": "Decimal"
+  },
+  "Evently.Modules.Ticketing.IntegrationEvents.TicketArchivedIntegrationEvent": {
+    "Code": "String",
+    "Id": "Guid",
+    "OccurredOnUtc": "DateTime",
+    "SchemaVersion": "Int32",
+    "TicketId": "Guid"
+  },
+  "Evently.Modules.Ticketing.IntegrationEvents.TicketIssuedIntegrationEvent": {
+    "Code": "String",
+    "CustomerId": "Guid",
+    "EventId": "Guid",
+    "Id": "Guid",
+    "OccurredOnUtc": "DateTime",
+    "SchemaVersion": "Int32",
+    "TicketId": "Guid"
+  },
+  "Evently.Modules.Ticketing.IntegrationEvents.TicketTypeSoldOutIntegrationEvent": {
+    "Id": "Guid",
+    "OccurredOnUtc": "DateTime",
+    "SchemaVersion": "Int32",
+    "TicketTypeId": "Guid"
+  },
+  "Evently.Modules.Users.IntegrationEvents.UserProfileUpdatedIntegrationEvent": {
+    "FirstName": "String",
+    "Id": "Guid",
+    "LastName": "String",
+    "OccurredOnUtc": "DateTime",
+    "SchemaVersion": "Int32",
+    "UserId": "Guid"
+  },
+  "Evently.Modules.Users.IntegrationEvents.UserRegisteredIntegrationEvent": {
+    "Email": "String",
+    "FirstName": "String",
+    "Id": "Guid",
+    "LastName": "String",
+    "OccurredOnUtc": "DateTime",
+    "SchemaVersion": "Int32",
+    "UserId": "Guid"
+  }
+}

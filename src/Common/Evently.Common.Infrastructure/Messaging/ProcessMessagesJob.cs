@@ -22,7 +22,7 @@ internal sealed class ProcessMessagesJob(
     public async ValueTask Execute(IJobExecutionContext context, CancellationToken cancellationToken = default)
     {
         MessageQueue queue = queues.Single(q => q.JobName == context.JobDetail.Key.Name);
-        int batchSize = options.Get(queue.JobName).BatchSize;
+        MessageOptions queueOptions = options.Get(queue.JobName);
 
         logger.LogInformation("{Module} - Beginning to process {Direction} messages", queue.Module, queue.Direction);
 
@@ -30,22 +30,29 @@ internal sealed class ProcessMessagesJob(
         await using DbTransaction transaction = await connection.BeginTransactionAsync(cancellationToken);
 
         IEnumerable<MessageStore.PendingMessage> messages = await queue.Store.GetBatchAsync(
-            connection, transaction, batchSize, cancellationToken);
+            connection,
+            transaction,
+            queueOptions.BatchSize,
+            clock.UtcNow,
+            cancellationToken);
 
         foreach (MessageStore.PendingMessage message in messages)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            MessageRetryPolicy.RetryOutcome outcome = await ProcessAsync(queue, message, cancellationToken);
+            MessageRetryPolicy.RetryOutcome outcome = await ProcessAsync(queue, queueOptions, message, cancellationToken);
             await queue.Store.UpdateAsync(connection, transaction, message.Id, outcome, cancellationToken);
         }
 
         await transaction.CommitAsync(cancellationToken);
+
+        await UpdateBacklogMetricsAsync(queue, connection, cancellationToken);
 
         logger.LogInformation("{Module} - Completed processing {Direction} messages", queue.Module, queue.Direction);
     }
 
     private async Task<MessageRetryPolicy.RetryOutcome> ProcessAsync(
         MessageQueue queue,
+        MessageOptions queueOptions,
         MessageStore.PendingMessage message,
         CancellationToken cancellationToken)
     {
@@ -62,7 +69,14 @@ internal sealed class ProcessMessagesJob(
             error = exception;
         }
 
-        MessageRetryPolicy.RetryOutcome outcome = MessageRetryPolicy.Evaluate(message.Error, error, clock.UtcNow);
+        MessageRetryPolicy.RetryOutcome outcome = MessageRetryPolicy.Evaluate(
+            message.Error,
+            error,
+            clock.UtcNow,
+            queueOptions.MaxRetryAttempts,
+            TimeSpan.FromSeconds(queueOptions.BaseRetryDelaySeconds),
+            TimeSpan.FromSeconds(queueOptions.MaxRetryDelaySeconds));
+
         if (queue.Direction == MessageDirection.Inbox)
         {
             EventlyMetrics.RecordInboxOutcome(queue.Module, error is null, outcome.IsDeadLettered);
@@ -79,5 +93,29 @@ internal sealed class ProcessMessagesJob(
         }
 
         return outcome;
+    }
+
+    private async Task UpdateBacklogMetricsAsync(
+        MessageQueue queue,
+        DbConnection connection,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            MessageStore.BacklogSummary summary = await queue.Store.GetBacklogSummaryAsync(
+                connection,
+                clock.UtcNow,
+                cancellationToken);
+
+            EventlyMetrics.UpdateMessagingBacklog(
+                queue.Module,
+                queue.Direction == MessageDirection.Inbox ? "inbox" : "outbox",
+                summary.PendingCount,
+                summary.OldestUnprocessedAgeSeconds);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogDebug(exception, "{Module} - Failed to refresh {Direction} backlog gauge", queue.Module, queue.Direction);
+        }
     }
 }

@@ -40,7 +40,7 @@ internal sealed class OrderRepository(TicketingDbContext context) : IOrderReposi
         return await context.Orders
             .FromSql(
                 $"""
-                SELECT id, customer_id, status, total_price, currency, tickets_issued, created_at_utc
+                SELECT id, customer_id, idempotency_key, status, total_price, currency, tickets_issued, created_at_utc
                 FROM ticketing.orders
                 WHERE id = ANY({ids})
                 ORDER BY id
@@ -48,6 +48,18 @@ internal sealed class OrderRepository(TicketingDbContext context) : IOrderReposi
                 """)
             .AsNoTracking()
             .ToDictionaryAsync(o => o.Id, o => context.TrackLocked(o, o.Id), cancellationToken);
+    }
+
+    public async Task<Order?> GetByIdempotencyKeyAsync(
+        Guid customerId,
+        Guid idempotencyKey,
+        CancellationToken cancellationToken = default)
+    {
+        return await context.Orders
+            .Include(o => o.OrderItems)
+            .SingleOrDefaultAsync(
+                o => o.CustomerId == customerId && o.IdempotencyKey == idempotencyKey,
+                cancellationToken);
     }
 
     public void Insert(Order order)

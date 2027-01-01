@@ -38,7 +38,7 @@ public class RefundPaymentsForEventCommandHandlerTests : BaseTest
 
         _eventRepository.GetWithShareLockAsync(canceledEvent.Id, Arg.Any<CancellationToken>())
             .Returns(canceledEvent);
-        _paymentRepository.GetForEventWithLockAsync(canceledEvent, Arg.Any<CancellationToken>())
+        _paymentRepository.GetUnrefundedBatchForEventWithLockAsync(canceledEvent, Arg.Any<int>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns([new EventPayment(payment, 175m)]);
 
         var handler = new RefundPaymentsForEventCommandHandler(
@@ -66,7 +66,7 @@ public class RefundPaymentsForEventCommandHandlerTests : BaseTest
 
         _eventRepository.GetWithShareLockAsync(canceledEvent.Id, Arg.Any<CancellationToken>())
             .Returns(canceledEvent);
-        _paymentRepository.GetForEventWithLockAsync(canceledEvent, Arg.Any<CancellationToken>())
+        _paymentRepository.GetUnrefundedBatchForEventWithLockAsync(canceledEvent, Arg.Any<int>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns([new EventPayment(payment, 100m)]);
 
         var handler = new RefundPaymentsForEventCommandHandler(
@@ -97,7 +97,7 @@ public class RefundPaymentsForEventCommandHandlerTests : BaseTest
 
         _eventRepository.GetWithShareLockAsync(canceledEvent.Id, Arg.Any<CancellationToken>())
             .Returns(canceledEvent);
-        _paymentRepository.GetForEventWithLockAsync(canceledEvent, Arg.Any<CancellationToken>())
+        _paymentRepository.GetUnrefundedBatchForEventWithLockAsync(canceledEvent, Arg.Any<int>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns([new EventPayment(payment, 100m)]);
 
         var handler = new RefundPaymentsForEventCommandHandler(
@@ -122,7 +122,7 @@ public class RefundPaymentsForEventCommandHandlerTests : BaseTest
 
         _eventRepository.GetWithShareLockAsync(canceledEvent.Id, Arg.Any<CancellationToken>())
             .Returns(canceledEvent);
-        _paymentRepository.GetForEventWithLockAsync(canceledEvent, Arg.Any<CancellationToken>())
+        _paymentRepository.GetUnrefundedBatchForEventWithLockAsync(canceledEvent, Arg.Any<int>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns([new EventPayment(firstPayment, 150m), new EventPayment(secondPayment, 150m)]);
 
         var handler = new RefundPaymentsForEventCommandHandler(

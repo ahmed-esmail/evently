@@ -1,8 +1,10 @@
+using System.Diagnostics;
 using Evently.Common.Application.Clock;
 using Evently.Common.Application.Data;
 using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
 using Evently.Modules.Ticketing.Application.Abstractions.Data;
+using Evently.Modules.Ticketing.Application.Diagnostics;
 using Evently.Modules.Ticketing.Domain.Orders;
 using Evently.Modules.Ticketing.Domain.Payments;
 
@@ -17,6 +19,8 @@ internal sealed class RefundPaymentCommandHandler(
 {
     public async Task<Result> Handle(RefundPaymentCommand request, CancellationToken cancellationToken)
     {
+        long startedTimestamp = Stopwatch.GetTimestamp();
+
         await using IUnitOfWorkTransaction transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
 
         Payment? payment = await paymentRepository.GetWithLockAsync(request.PaymentId, cancellationToken);
@@ -51,6 +55,8 @@ internal sealed class RefundPaymentCommandHandler(
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
+
+        TicketingMetrics.RecordRefundDuration("manual", Stopwatch.GetElapsedTime(startedTimestamp).TotalSeconds);
 
         return Result.Success();
     }

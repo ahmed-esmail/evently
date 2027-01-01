@@ -16,7 +16,7 @@ partial class TicketingDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225183447_Add_Payment_Event_Refunds";
+    public override string LastMigrationId => "20270101181433_Add_Reservations_Reconciliations_And_Indexes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -45,6 +45,10 @@ partial class TicketingDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("error");
 
+                b.Property<DateTime?>("NextRetryAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("next_retry_at_utc");
+
                 b.Property<DateTime>("OccurredOnUtc")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("occurred_on_utc");
@@ -60,6 +64,14 @@ partial class TicketingDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_inbox_messages");
+
+                b.HasIndex("ProcessedOnUtc")
+                    .HasDatabaseName("ix_inbox_messages_processed_on_utc")
+                    .HasFilter("error IS NOT NULL");
+
+                b.HasIndex("NextRetryAtUtc", "OccurredOnUtc")
+                    .HasDatabaseName("ix_inbox_messages_next_retry_at_utc_occurred_on_utc")
+                    .HasFilter("processed_on_utc IS NULL");
 
                 b.ToTable("inbox_messages", "ticketing");
             });
@@ -98,6 +110,10 @@ partial class TicketingDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("error");
 
+                b.Property<DateTime?>("NextRetryAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("next_retry_at_utc");
+
                 b.Property<DateTime>("OccurredOnUtc")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("occurred_on_utc");
@@ -113,6 +129,14 @@ partial class TicketingDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_outbox_messages");
+
+                b.HasIndex("ProcessedOnUtc")
+                    .HasDatabaseName("ix_outbox_messages_processed_on_utc")
+                    .HasFilter("error IS NOT NULL");
+
+                b.HasIndex("NextRetryAtUtc", "OccurredOnUtc")
+                    .HasDatabaseName("ix_outbox_messages_next_retry_at_utc_occurred_on_utc")
+                    .HasFilter("processed_on_utc IS NULL");
 
                 b.ToTable("outbox_messages", "ticketing");
             });
@@ -267,6 +291,10 @@ partial class TicketingDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("customer_id");
 
+                b.Property<Guid?>("IdempotencyKey")
+                    .HasColumnType("uuid")
+                    .HasColumnName("idempotency_key");
+
                 b.Property<int>("Status")
                     .HasColumnType("integer")
                     .HasColumnName("status");
@@ -282,8 +310,13 @@ partial class TicketingDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id")
                     .HasName("pk_orders");
 
-                b.HasIndex("CustomerId")
-                    .HasDatabaseName("ix_orders_customer_id");
+                b.HasIndex("CustomerId", "IdempotencyKey")
+                    .IsUnique()
+                    .HasDatabaseName("ix_orders_customer_id_idempotency_key")
+                    .HasFilter("idempotency_key IS NOT NULL");
+
+                b.HasIndex("CustomerId", "CreatedAtUtc", "Id")
+                    .HasDatabaseName("ix_orders_customer_id_created_at_utc_id");
 
                 b.ToTable("orders", "ticketing");
             });
@@ -407,6 +440,202 @@ partial class TicketingDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("payment_event_refunds", "ticketing");
             });
 
+        modelBuilder.Entity("Evently.Modules.Ticketing.Domain.Payments.PaymentReconciliation", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<decimal>("Amount")
+                    .HasColumnType("numeric")
+                    .HasColumnName("amount");
+
+                b.Property<int>("AttemptCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("attempt_count");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at_utc");
+
+                b.Property<string>("Currency")
+                    .IsRequired()
+                    .HasMaxLength(3)
+                    .HasColumnType("character varying(3)")
+                    .HasColumnName("currency");
+
+                b.Property<Guid>("CustomerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("customer_id");
+
+                b.Property<string>("LastError")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("last_error");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("reason");
+
+                b.Property<Guid>("ReservationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("reservation_id");
+
+                b.Property<DateTime?>("ResolvedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("resolved_at_utc");
+
+                b.Property<int>("Status")
+                    .HasColumnType("integer")
+                    .HasColumnName("status");
+
+                b.Property<Guid>("TransactionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("transaction_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_payment_reconciliations");
+
+                b.HasIndex("TransactionId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_payment_reconciliations_transaction_id");
+
+                b.HasIndex("Status", "CreatedAtUtc")
+                    .HasDatabaseName("ix_payment_reconciliations_status_created_at_utc");
+
+                b.ToTable("payment_reconciliations", "ticketing");
+            });
+
+        modelBuilder.Entity("Evently.Modules.Ticketing.Domain.Reservations.TicketReservation", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTime?>("ConfirmedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("confirmed_at_utc");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at_utc");
+
+                b.Property<string>("Currency")
+                    .IsRequired()
+                    .HasMaxLength(3)
+                    .HasColumnType("character varying(3)")
+                    .HasColumnName("currency");
+
+                b.Property<Guid>("CustomerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("customer_id");
+
+                b.Property<DateTime>("ExpiresAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at_utc");
+
+                b.Property<string>("FailureReason")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("failure_reason");
+
+                b.Property<Guid?>("IdempotencyKey")
+                    .HasColumnType("uuid")
+                    .HasColumnName("idempotency_key");
+
+                b.Property<Guid?>("OrderId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("order_id");
+
+                b.Property<Guid?>("PaymentTransactionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("payment_transaction_id");
+
+                b.Property<DateTime?>("ReleasedAtUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("released_at_utc");
+
+                b.Property<int>("Status")
+                    .HasColumnType("integer")
+                    .HasColumnName("status");
+
+                b.Property<decimal>("TotalPrice")
+                    .HasColumnType("numeric")
+                    .HasColumnName("total_price");
+
+                b.HasKey("Id")
+                    .HasName("pk_ticket_reservations");
+
+                b.HasIndex("CustomerId", "CreatedAtUtc")
+                    .HasDatabaseName("ix_ticket_reservations_customer_id_created_at_utc");
+
+                b.HasIndex("CustomerId", "IdempotencyKey")
+                    .IsUnique()
+                    .HasDatabaseName("ix_ticket_reservations_customer_id_idempotency_key")
+                    .HasFilter("idempotency_key IS NOT NULL");
+
+                b.HasIndex("Status", "ExpiresAtUtc")
+                    .HasDatabaseName("ix_ticket_reservations_status_expires_at_utc");
+
+                b.ToTable("ticket_reservations", "ticketing");
+            });
+
+        modelBuilder.Entity("Evently.Modules.Ticketing.Domain.Reservations.TicketReservationItem", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Currency")
+                    .IsRequired()
+                    .HasMaxLength(3)
+                    .HasColumnType("character varying(3)")
+                    .HasColumnName("currency");
+
+                b.Property<Guid>("EventId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("event_id");
+
+                b.Property<decimal>("Price")
+                    .HasColumnType("numeric")
+                    .HasColumnName("price");
+
+                b.Property<decimal>("Quantity")
+                    .HasColumnType("numeric")
+                    .HasColumnName("quantity");
+
+                b.Property<Guid>("ReservationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("reservation_id");
+
+                b.Property<Guid>("TicketTypeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("ticket_type_id");
+
+                b.Property<decimal>("UnitPrice")
+                    .HasColumnType("numeric")
+                    .HasColumnName("unit_price");
+
+                b.HasKey("Id")
+                    .HasName("pk_ticket_reservation_items");
+
+                b.HasIndex("EventId")
+                    .HasDatabaseName("ix_ticket_reservation_items_event_id");
+
+                b.HasIndex("ReservationId")
+                    .HasDatabaseName("ix_ticket_reservation_items_reservation_id");
+
+                b.HasIndex("TicketTypeId")
+                    .HasDatabaseName("ix_ticket_reservation_items_ticket_type_id");
+
+                b.ToTable("ticket_reservation_items", "ticketing");
+            });
+
         modelBuilder.Entity("Evently.Modules.Ticketing.Domain.Tickets.Ticket", b =>
             {
                 b.Property<Guid>("Id")
@@ -454,14 +683,15 @@ partial class TicketingDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("CustomerId")
                     .HasDatabaseName("ix_tickets_customer_id");
 
-                b.HasIndex("EventId")
-                    .HasDatabaseName("ix_tickets_event_id");
-
                 b.HasIndex("OrderId")
                     .HasDatabaseName("ix_tickets_order_id");
 
                 b.HasIndex("TicketTypeId")
                     .HasDatabaseName("ix_tickets_ticket_type_id");
+
+                b.HasIndex("EventId", "Id")
+                    .HasDatabaseName("ix_tickets_event_id_id")
+                    .HasFilter("archived = false");
 
                 b.ToTable("tickets", "ticketing");
             });
@@ -530,6 +760,40 @@ partial class TicketingDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_payment_event_refunds_payments_payment_id");
             });
 
+        modelBuilder.Entity("Evently.Modules.Ticketing.Domain.Reservations.TicketReservation", b =>
+            {
+                b.HasOne("Evently.Modules.Ticketing.Domain.Customers.Customer", null)
+                    .WithMany()
+                    .HasForeignKey("CustomerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_ticket_reservations_customers_customer_id");
+            });
+
+        modelBuilder.Entity("Evently.Modules.Ticketing.Domain.Reservations.TicketReservationItem", b =>
+            {
+                b.HasOne("Evently.Modules.Ticketing.Domain.Events.Event", null)
+                    .WithMany()
+                    .HasForeignKey("EventId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_ticket_reservation_items_events_event_id");
+
+                b.HasOne("Evently.Modules.Ticketing.Domain.Reservations.TicketReservation", null)
+                    .WithMany("Items")
+                    .HasForeignKey("ReservationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_ticket_reservation_items_ticket_reservations_reservation_id");
+
+                b.HasOne("Evently.Modules.Ticketing.Domain.Events.TicketType", null)
+                    .WithMany()
+                    .HasForeignKey("TicketTypeId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_ticket_reservation_items_ticket_types_ticket_type_id");
+            });
+
         modelBuilder.Entity("Evently.Modules.Ticketing.Domain.Tickets.Ticket", b =>
             {
                 b.HasOne("Evently.Modules.Ticketing.Domain.Customers.Customer", null)
@@ -569,6 +833,11 @@ partial class TicketingDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Evently.Modules.Ticketing.Domain.Payments.Payment", b =>
             {
                 b.Navigation("EventRefunds");
+            });
+
+        modelBuilder.Entity("Evently.Modules.Ticketing.Domain.Reservations.TicketReservation", b =>
+            {
+                b.Navigation("Items");
             });
 #pragma warning restore 612, 618
     }

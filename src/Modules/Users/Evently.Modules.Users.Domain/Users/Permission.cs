@@ -22,6 +22,7 @@ public sealed class Permission
     public static readonly Permission ReadAudit = new("audit:read");
     public static readonly Permission WriteAudit = new("audit:write");
     public static readonly Permission RebuildAuditProjections = new("audit:rebuild");
+    public static readonly Permission ManageOperations = new("operations:messaging");
 
     public Permission(string code)
     {

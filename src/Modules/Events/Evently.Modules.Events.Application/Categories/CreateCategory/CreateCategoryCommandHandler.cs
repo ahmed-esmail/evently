@@ -1,11 +1,16 @@
-﻿using Evently.Common.Application.Messaging;
+﻿using Evently.Common.Application.Caching;
+using Evently.Common.Application.Messaging;
 using Evently.Common.Domain;
+using Evently.Modules.Events.Application.Abstractions.Caching;
 using Evently.Modules.Events.Application.Abstractions.Data;
 using Evently.Modules.Events.Domain.Categories;
 
 namespace Evently.Modules.Events.Application.Categories.CreateCategory;
 
-internal sealed class CreateCategoryCommandHandler(ICategoryRepository categoryRepository, IUnitOfWork unitOfWork)
+internal sealed class CreateCategoryCommandHandler(
+    ICategoryRepository categoryRepository,
+    IUnitOfWork unitOfWork,
+    ICacheService cacheService)
     : ICommandHandler<CreateCategoryCommand, Guid>
 {
     public async Task<Result<Guid>> Handle(CreateCategoryCommand request, CancellationToken cancellationToken)
@@ -15,6 +20,8 @@ internal sealed class CreateCategoryCommandHandler(ICategoryRepository categoryR
         categoryRepository.Insert(category);
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        await cacheService.RemoveAsync(EventsCacheKeys.Categories, cancellationToken);
 
         return category.Id;
     }

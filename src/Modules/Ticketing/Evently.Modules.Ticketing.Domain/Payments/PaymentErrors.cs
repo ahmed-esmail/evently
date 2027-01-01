@@ -18,4 +18,15 @@ public static class PaymentErrors
 
     public static readonly Error InvalidRefundAmount =
         Error.Problem("Payments.InvalidRefundAmount", "The refund amount must be greater than zero");
+
+    public static Error Failed(string reason) =>
+        Error.Problem("Payments.Failed", $"Payment processing failed: {reason}");
+
+    public static readonly Error TimedOut =
+        Error.Problem("Payments.TimedOut", "The payment gateway timed out. Any reserved inventory has been released.");
+
+    public static Error ReconciliationNotFound(Guid reconciliationId) =>
+        Error.NotFound(
+            "Payments.ReconciliationNotFound",
+            $"The payment reconciliation record with identifier {reconciliationId} was not found.");
 }

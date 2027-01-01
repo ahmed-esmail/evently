@@ -4,5 +4,7 @@ internal static class Tags
 {
     internal const string Carts = "Carts";
     internal const string Orders = "Orders";
+    internal const string Reservations = "Reservations";
     internal const string Tickets = "Tickets";
+    internal const string Operations = "Operations";
 }

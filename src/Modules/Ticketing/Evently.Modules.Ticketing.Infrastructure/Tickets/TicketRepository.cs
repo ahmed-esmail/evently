@@ -14,6 +14,18 @@ internal sealed class TicketRepository(TicketingDbContext context) : ITicketRepo
         return await context.Tickets.Where(t => t.EventId == @event.Id).ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyCollection<Ticket>> GetUnarchivedBatchForEventAsync(
+        Event @event,
+        int batchSize,
+        CancellationToken cancellationToken = default)
+    {
+        return await context.Tickets
+            .Where(t => t.EventId == @event.Id && !t.Archived)
+            .OrderBy(t => t.Id)
+            .Take(Math.Clamp(batchSize, 1, 2000))
+            .ToListAsync(cancellationToken);
+    }
+
     public void InsertRange(IEnumerable<Ticket> tickets)
     {
         context.Tickets.AddRange(tickets);
